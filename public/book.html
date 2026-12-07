@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Book Cleaning Online | Sterling Facility Solutions</title>
+  <meta name="description" content="Choose a cleaning service and request an appointment with Sterling Facility Solutions.">
+  <meta name="theme-color" content="#e5e5e5">
+  <link rel="canonical" href="http://localhost:3000/book">
+  <link rel="icon" type="image/jpeg" href="/sterling-logo.jpg">
+  <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/brand.css"><link rel="stylesheet" href="/website.css">
+  <script src="/app.js" defer></script><script src="/website.js" defer></script><script src="/booking.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header"><div class="container nav-shell">
+    <a class="brand" href="/" aria-label="Sterling Facility Solutions home"><span class="brand-emblem" aria-hidden="true"><img src="/sterling-logo.jpg" alt="" width="768" height="768"></span><span><strong>Sterling</strong><small>Facility Solutions</small></span></a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span class="sr-only">Open menu</span><i></i><i></i><i></i></button>
+    <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation"><a href="/#services">Services</a><span data-cms-nav class="cms-nav" hidden></span><a href="/portal.html">Client login</a><a class="button button-small" href="/book" aria-current="page">Book Online</a></nav>
+  </div></header>
+  <main id="main" class="booking-page">
+    <div class="container booking-heading"><h1>Book a cleaning</h1><p>Choose a service and an available appointment. You can book as a guest.</p></div>
+    <div class="container booking-workflow">
+      <section class="booking-card" aria-labelledby="appointment-title">
+        <h2 id="appointment-title">Service and appointment</h2>
+        <label class="booking-field">Cleaning service<select id="booking-service" required><option value="">Loading services</option></select></label>
+        <div id="booking-calendar" hidden>
+          <div class="calendar-toolbar"><button type="button" class="button button-secondary button-small" id="month-previous">Previous</button><h3 id="calendar-month" aria-live="polite"></h3><button type="button" class="button button-secondary button-small" id="month-next">Next</button></div>
+          <div class="calendar-week" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+          <div id="appointment-days" class="calendar-week" role="group" aria-label="Appointment days"></div>
+          <div id="calendar-message" class="inline-result" role="status"></div>
+        </div>
+        <label class="booking-field" id="booking-time-label" hidden>Appointment time<select id="booking-time"><option value="">Choose a time</option></select></label>
+        <p id="booking-zone" class="booking-note" hidden></p>
+        <div id="service-message" class="inline-result" role="status"></div>
+      </section>
+      <section class="booking-card" aria-labelledby="booking-contact-title">
+        <h2 id="booking-contact-title">Contact and service address</h2>
+        <form id="guest-booking-form" class="booking-fields">
+          <label class="booking-field">Full name<input name="contactName" autocomplete="name" minlength="2" maxlength="160" required></label>
+          <label class="booking-field">Email<input name="contactEmail" type="email" autocomplete="email" maxlength="320" required></label>
+          <label class="booking-field">Phone<input name="contactPhone" type="tel" autocomplete="tel" maxlength="40" required></label>
+          <label class="booking-field full-field">Street address<input name="address1" autocomplete="address-line1" minlength="3" maxlength="200" required></label>
+          <label class="booking-field">Unit or suite (optional)<input name="address2" autocomplete="address-line2" maxlength="200"></label>
+          <label class="booking-field">City<input name="city" autocomplete="address-level2" minlength="2" maxlength="120" required></label>
+          <label class="booking-field">State or region<input name="region" autocomplete="address-level1" minlength="2" maxlength="80" required></label>
+          <label class="booking-field">ZIP code<input name="postalCode" autocomplete="postal-code" minlength="3" maxlength="20" required></label>
+          <label class="booking-field full-field">Notes for the team (optional)<textarea name="notes" maxlength="2000" rows="3"></textarea></label>
+          <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
+          <button type="submit" class="button full-field">Review appointment</button>
+        </form>
+        <div id="booking-review" class="booking-review" hidden tabindex="-1">
+          <h3>Review appointment</h3><dl id="booking-summary"></dl>
+          <button id="booking-confirm" type="button" class="button">Submit booking</button>
+        </div>
+        <div id="booking-feedback" class="inline-result" role="status" tabindex="-1"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer"><div class="container footer-bottom"><span>© <span data-year></span> Sterling Facility Solutions</span><a href="/#contact">Contact Sterling</a></div></footer>
+</body>
+</html>

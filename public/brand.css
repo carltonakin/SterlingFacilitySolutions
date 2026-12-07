@@ -1,0 +1,121 @@
+:root {
+  --ink: #13354d;
+  --teal: #16678d;
+  --teal-dark: #114d6d;
+  --deep: #143f60;
+  --deepest: #0b2d47;
+  --mint: #e5f2f7;
+  --mist: #f2f7fa;
+  --cream: #fafcfd;
+  --gold: #ffdf65;
+  --focus-ring: #9a6400;
+}
+
+.brand-emblem {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 2.7rem;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: .35rem;
+  background: #fff;
+}
+
+.brand-emblem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.brand-logo-full {
+  display: block;
+  width: 8rem;
+  height: auto;
+  border-radius: .5rem;
+}
+
+.brand strong { color: #153b57; }
+.brand small { color: #245c7b; }
+.eyebrow.light, .text-link { color: var(--gold); }
+
+a:focus-visible, button:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--focus-ring);
+}
+
+.process-section a:focus-visible, .contact-section :focus-visible,
+.estimate-summary :focus-visible, .service-hero :focus-visible,
+.site-footer a:focus-visible {
+  outline-color: #ffdf65;
+}
+
+[hidden] { display: none !important; }
+
+.contract-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+.signature-pad {
+  width: 100%;
+  max-width: 48rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--white);
+  touch-action: none;
+}
+.signature-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.portal-form .checkbox-label {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+}
+.checkbox-label input { width: 1.1rem; min-height: auto; }
+.carousel-item:not(.active) { display: none; }
+
+.portal-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+  gap: 1rem 1.5rem;
+}
+.portal-help { margin: 0; font-size: .875rem; color: var(--muted); }
+.portal-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }
+.appointment-list { list-style: none; padding: 0; }
+.appointment-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .6rem 0; }
+.dispatch-detail h4 { margin: 1rem 0 .35rem; }
+.dispatch-detail p { margin: .35rem 0; }
+.invoice-line { align-items: end; padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.google-reviews { margin-top: 2rem; border: 1px solid var(--line); border-radius: .85rem; background: #fff; padding: 1.25rem; }
+.google-attribution { color: #5e5e5e; font-size: .875rem; font-weight: 400; white-space: nowrap; }
+.google-reviews a { text-decoration: underline; }
+.review-author { display: flex; align-items: center; gap: .65rem; }
+.review-author img { border-radius: 50%; }
+.portfolio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: 1.25rem;
+}
+.comparison-card { margin: 0; border: 1px solid var(--line); padding: 1rem; border-radius: .9rem; background: #fff; }
+.comparison-stage {
+  --split: 50%;
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: .6rem;
+  background: var(--mist);
+}
+.comparison-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.comparison-before { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+.comparison-marker { position: absolute; top: 0; bottom: 0; left: var(--split); width: 2px; background: #fff; }
+.comparison-label { position: absolute; top: .75rem; padding: .2rem .5rem; border-radius: .35rem; background: var(--deepest); color: #fff; font-size: .9rem; }
+.before-label { left: .75rem; }
+.after-label { right: .75rem; }
+.comparison-card figcaption { margin: .75rem 0; }
+.comparison-card p { margin: .25rem 0; }
+.comparison-control { display: grid; gap: .3rem; font-size: .9rem; }
+.comparison-control input { width: 100%; accent-color: var(--teal); }
+.portal-drill { color: var(--ink); text-align: left; font: inherit; }
+.portal-drill:hover { border-color: var(--teal); }
+
+@media (max-width: 640px) {
+  .brand-emblem { width: 2.35rem; }
+}

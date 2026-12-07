@@ -1,0 +1,939 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String   @id @default(uuid()) @db.UniqueIdentifier
+  supabaseSubject String   @unique @map("supabase_subject") @db.NVarChar(255)
+  email           String   @db.NVarChar(320)
+  status          String   @default("Active") @db.NVarChar(30)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([email])
+  @@map("users")
+}
+
+model UserProfile {
+  id        String   @id @default(uuid()) @db.UniqueIdentifier
+  userId    String   @unique @map("user_id") @db.UniqueIdentifier
+  firstName String?  @map("first_name") @db.NVarChar(100)
+  lastName  String?  @map("last_name") @db.NVarChar(100)
+  phone     String?  @db.NVarChar(40)
+  timezone  String   @default("America/New_York") @db.NVarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@map("user_profiles")
+}
+
+model RoleAssignment {
+  id        String   @id @default(uuid()) @db.UniqueIdentifier
+  userId    String   @map("user_id") @db.UniqueIdentifier
+  role      String   @db.NVarChar(30)
+  grantedBy String?  @map("granted_by") @db.UniqueIdentifier
+  grantedAt DateTime @default(now()) @map("granted_at") @db.DateTime2
+
+  @@unique([userId, role])
+  @@index([role])
+  @@map("role_assignments")
+}
+
+model StaffProfile {
+  id                String   @id @default(uuid()) @db.UniqueIdentifier
+  userId            String   @unique @map("user_id") @db.UniqueIdentifier
+  employeeNumber    String   @unique @map("employee_number") @db.NVarChar(40)
+  approvalStatus    String   @default("Pending") @map("approval_status") @db.NVarChar(30)
+  onboardingPercent Int      @default(0) @map("onboarding_percent")
+  homePostalCode    String?  @map("home_postal_code") @db.NVarChar(20)
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([approvalStatus])
+  @@map("staff_profiles")
+}
+
+model Service {
+  id               String   @id @default(uuid()) @db.UniqueIdentifier
+  slug             String   @unique @db.NVarChar(120)
+  name             String   @db.NVarChar(160)
+  category         String   @db.NVarChar(50)
+  summary          String   @db.NVarChar(500)
+  description      String   @db.NVarChar(Max)
+  estimatedMinutes Int      @default(120) @map("estimated_minutes")
+  isActive         Boolean  @default(true) @map("is_active")
+  sortOrder        Int      @default(0) @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime2
+  bookings         Booking[]
+
+  @@index([isActive, sortOrder])
+  @@map("services")
+}
+
+model ServiceArea {
+  id            String    @id @default(uuid()) @db.UniqueIdentifier
+  postalCode    String    @map("postal_code") @db.NVarChar(20)
+  community     String    @db.NVarChar(160)
+  region        String?   @db.NVarChar(160)
+  status        String    @default("Available") @db.NVarChar(30)
+  travelFee     Decimal   @default(0) @map("travel_fee") @db.Decimal(12, 2)
+  effectiveFrom DateTime  @default(now()) @map("effective_from") @db.DateTime2
+  effectiveTo   DateTime? @map("effective_to") @db.DateTime2
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([postalCode, status])
+  @@map("service_areas")
+}
+
+model Testimonial {
+  id          String    @id @default(uuid()) @db.UniqueIdentifier
+  displayName String    @map("display_name") @db.NVarChar(120)
+  quote       String    @db.NVarChar(1000)
+  source      String    @default("Direct") @db.NVarChar(50)
+  approvedAt  DateTime? @map("approved_at") @db.DateTime2
+  isPublished Boolean   @default(false) @map("is_published")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime2
+  customerType String?   @map("customer_type") @db.NVarChar(80)
+  jobTitle     String?   @map("job_title") @db.NVarChar(120)
+  companyName  String?   @map("company_name") @db.NVarChar(160)
+  portraitId   String?   @map("portrait_id") @db.UniqueIdentifier
+  portrait     CmsMedia? @relation(fields: [portraitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  rating       Int?
+  sortOrder    Int       @default(0) @map("sort_order")
+  isSample     Boolean   @default(false) @map("is_sample")
+  sampleKey    String?   @map("sample_key") @db.NVarChar(60)
+  editedBy     String?   @map("edited_by") @db.UniqueIdentifier
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([isPublished, approvedAt])
+  @@index([portraitId, isPublished])
+  @@map("testimonials")
+}
+
+model Faq {
+  id        String   @id @default(uuid()) @db.UniqueIdentifier
+  category  String   @db.NVarChar(80)
+  question  String   @db.NVarChar(500)
+  answer    String   @db.NVarChar(Max)
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([isActive, sortOrder])
+  @@map("faqs")
+}
+
+model ContactSubmission {
+  id        String   @id @default(uuid()) @db.UniqueIdentifier
+  name      String   @db.NVarChar(160)
+  email     String   @db.NVarChar(320)
+  phone     String?  @db.NVarChar(40)
+  message   String   @db.NVarChar(4000)
+  consent   Boolean  @default(false)
+  status    String   @default("New") @db.NVarChar(30)
+  spamScore Decimal? @map("spam_score") @db.Decimal(6, 3)
+  ipHash    String?  @map("ip_hash") @db.NVarChar(128)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([status, createdAt])
+  @@map("contact_submissions")
+}
+
+model PricingRule {
+  id            String    @id @default(uuid()) @db.UniqueIdentifier
+  code          String    @db.NVarChar(100)
+  label         String    @db.NVarChar(200)
+  ruleType      String    @map("rule_type") @db.NVarChar(40)
+  serviceType   String?   @map("service_type") @db.NVarChar(50)
+  amount        Decimal   @db.Decimal(12, 4)
+  percent       Decimal?  @db.Decimal(8, 4)
+  minQuantity   Decimal?  @map("min_quantity") @db.Decimal(12, 2)
+  maxQuantity   Decimal?  @map("max_quantity") @db.Decimal(12, 2)
+  isActive      Boolean   @default(true) @map("is_active")
+  version       Int       @default(1)
+  effectiveFrom DateTime  @default(now()) @map("effective_from") @db.DateTime2
+  effectiveTo   DateTime? @map("effective_to") @db.DateTime2
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime2
+
+  @@unique([code, version])
+  @@index([isActive, ruleType, serviceType])
+  @@map("pricing_rules")
+}
+
+model Quote {
+  id                 String   @id @default(uuid()) @db.UniqueIdentifier
+  reference          String   @unique @db.NVarChar(40)
+  clientId           String?  @map("client_id") @db.UniqueIdentifier
+  contactName        String   @map("contact_name") @db.NVarChar(160)
+  contactEmail       String   @map("contact_email") @db.NVarChar(320)
+  contactPhone       String?  @map("contact_phone") @db.NVarChar(40)
+  serviceType        String   @map("service_type") @db.NVarChar(50)
+  serviceLevel       String   @map("service_level") @db.NVarChar(50)
+  frequency          String   @db.NVarChar(40)
+  squareFeet         Int      @map("square_feet")
+  bedrooms           Int      @default(0)
+  bathrooms          Decimal  @default(0) @db.Decimal(5, 1)
+  flooringType       String?  @map("flooring_type") @db.NVarChar(50)
+  subtotal           Decimal  @db.Decimal(12, 2)
+  discount           Decimal  @default(0) @db.Decimal(12, 2)
+  tax                Decimal  @default(0) @db.Decimal(12, 2)
+  total              Decimal  @db.Decimal(12, 2)
+  currency           String   @default("USD") @db.NVarChar(3)
+  priceVersion       Int      @map("price_version")
+  pricingSnapshot    String?  @map("pricing_snapshot") @db.NVarChar(Max)
+  status             String   @default("Estimated") @db.NVarChar(30)
+  requiresAssessment Boolean  @default(false) @map("requires_assessment")
+  expiresAt          DateTime @map("expires_at") @db.DateTime2
+  createdAt          DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([contactEmail, createdAt])
+  @@index([clientId, status])
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id          String  @id @default(uuid()) @db.UniqueIdentifier
+  quoteId     String  @map("quote_id") @db.UniqueIdentifier
+  code        String  @db.NVarChar(100)
+  description String  @db.NVarChar(300)
+  quantity    Decimal @db.Decimal(12, 2)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(12, 2)
+  amount      Decimal @db.Decimal(12, 2)
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  @@index([quoteId, sortOrder])
+  @@map("quote_items")
+}
+
+model Client {
+  id        String   @id @default(uuid()) @db.UniqueIdentifier
+  userId    String?  @map("user_id") @db.UniqueIdentifier
+  type      String   @default("Residential") @db.NVarChar(30)
+  name      String   @db.NVarChar(200)
+  email     String   @db.NVarChar(320)
+  phone     String?  @db.NVarChar(40)
+  status    String   @default("Active") @db.NVarChar(30)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([userId])
+  @@index([email])
+  @@map("clients")
+}
+
+model Property {
+  id             String   @id @default(uuid()) @db.UniqueIdentifier
+  clientId       String   @map("client_id") @db.UniqueIdentifier
+  label          String   @db.NVarChar(120)
+  address1       String   @db.NVarChar(200)
+  address2       String?  @db.NVarChar(200)
+  city           String   @db.NVarChar(120)
+  region         String   @db.NVarChar(80)
+  postalCode     String   @map("postal_code") @db.NVarChar(20)
+  country        String   @default("US") @db.NVarChar(2)
+  latitude       Decimal? @db.Decimal(10, 7)
+  longitude      Decimal? @db.Decimal(10, 7)
+  accessNotes    String?  @map("access_notes") @db.NVarChar(Max)
+  petNotes       String?  @map("pet_notes") @db.NVarChar(1000)
+  geofenceMeters Int      @default(150) @map("geofence_meters")
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([clientId])
+  @@index([postalCode])
+  @@map("properties")
+}
+
+model StaffAvailability {
+  id          String   @id @default(uuid()) @db.UniqueIdentifier
+  staffId     String   @map("staff_id") @db.UniqueIdentifier
+  startsAt    DateTime @map("starts_at") @db.DateTime2
+  endsAt      DateTime @map("ends_at") @db.DateTime2
+  capacity    Int      @default(1)
+  isAvailable Boolean  @default(true) @map("is_available")
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([startsAt, endsAt, isAvailable])
+  @@index([staffId, startsAt])
+  @@map("staff_availability")
+}
+
+model Booking {
+  id             String   @id @default(uuid()) @db.UniqueIdentifier
+  reference      String   @unique @db.NVarChar(40)
+  idempotencyKey String   @unique @map("idempotency_key") @db.NVarChar(100)
+  quoteId        String?  @map("quote_id") @db.UniqueIdentifier
+  clientId       String?  @map("client_id") @db.UniqueIdentifier
+  propertyId     String?  @map("property_id") @db.UniqueIdentifier
+  serviceId      String?  @map("service_id") @db.UniqueIdentifier
+  service        Service? @relation(fields: [serviceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  contactName    String?  @map("contact_name") @db.NVarChar(160)
+  contactEmail   String?  @map("contact_email") @db.NVarChar(320)
+  contactPhone   String?  @map("contact_phone") @db.NVarChar(40)
+  requestHash    String?  @map("request_hash") @db.Char(64)
+  scheduledStart DateTime @map("scheduled_start") @db.DateTime2
+  scheduledEnd   DateTime @map("scheduled_end") @db.DateTime2
+  status         String   @default("Confirmed") @db.NVarChar(30)
+  notes          String?  @db.NVarChar(2000)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([scheduledStart, scheduledEnd, status])
+  @@index([clientId, scheduledStart])
+  @@index([serviceId, scheduledStart])
+  @@map("bookings")
+}
+
+model Job {
+  id              String   @id @default(uuid()) @db.UniqueIdentifier
+  reference       String   @unique @db.NVarChar(40)
+  bookingId       String?  @map("booking_id") @db.UniqueIdentifier
+  clientId        String   @map("client_id") @db.UniqueIdentifier
+  propertyId      String   @map("property_id") @db.UniqueIdentifier
+  contractId      String?  @map("contract_id") @db.UniqueIdentifier
+  scheduledStart  DateTime @map("scheduled_start") @db.DateTime2
+  scheduledEnd    DateTime @map("scheduled_end") @db.DateTime2
+  status          String   @default("Scheduled") @db.NVarChar(30)
+  statusUpdatedAt DateTime @default(now()) @map("status_updated_at") @db.DateTime2
+  serviceSummary  String?  @map("service_summary") @db.NVarChar(Max)
+  recurrenceKey   String?  @map("recurrence_key") @db.NVarChar(160)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([scheduledStart, status])
+  @@index([clientId, scheduledStart])
+  @@index([recurrenceKey])
+  @@map("jobs")
+}
+
+model JobAssignment {
+  id         String   @id @default(uuid()) @db.UniqueIdentifier
+  jobId      String   @map("job_id") @db.UniqueIdentifier
+  staffId    String   @map("staff_id") @db.UniqueIdentifier
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.DateTime2
+  assignedBy String?  @map("assigned_by") @db.UniqueIdentifier
+  isLead     Boolean  @default(false) @map("is_lead")
+  status     String   @default("Assigned") @db.NVarChar(30)
+
+  @@unique([jobId, staffId])
+  @@index([staffId, assignedAt])
+  @@map("job_assignments")
+}
+
+model JobStatusHistory {
+  id         String   @id @default(uuid()) @db.UniqueIdentifier
+  jobId      String   @map("job_id") @db.UniqueIdentifier
+  fromStatus String?  @map("from_status") @db.NVarChar(30)
+  toStatus   String   @map("to_status") @db.NVarChar(30)
+  changedBy  String   @map("changed_by") @db.UniqueIdentifier
+  reason     String?  @db.NVarChar(500)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([jobId, createdAt])
+  @@map("job_status_history")
+}
+
+model ScheduleChangeRequest {
+  id             String    @id @default(uuid()) @db.UniqueIdentifier
+  jobId          String    @map("job_id") @db.UniqueIdentifier
+  clientId       String    @map("client_id") @db.UniqueIdentifier
+  requestedStart DateTime  @map("requested_start") @db.DateTime2
+  requestedEnd   DateTime  @map("requested_end") @db.DateTime2
+  previousStart  DateTime  @map("previous_start") @db.DateTime2
+  previousEnd    DateTime  @map("previous_end") @db.DateTime2
+  reason         String    @db.NVarChar(1000)
+  status         String    @default("Pending") @db.NVarChar(30)
+  decisionReason String?   @map("decision_reason") @db.NVarChar(1000)
+  decidedBy      String?   @map("decided_by") @db.UniqueIdentifier
+  decidedAt      DateTime? @map("decided_at") @db.DateTime2
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([status, createdAt])
+  @@index([clientId, createdAt])
+  @@map("schedule_change_requests")
+}
+
+model JobChecklist {
+  id          String    @id @default(uuid()) @db.UniqueIdentifier
+  jobId       String    @map("job_id") @db.UniqueIdentifier
+  title       String    @db.NVarChar(200)
+  completedAt DateTime? @map("completed_at") @db.DateTime2
+  completedBy String?   @map("completed_by") @db.UniqueIdentifier
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([jobId])
+  @@map("job_checklists")
+}
+
+model JobChecklistItem {
+  id          String    @id @default(uuid()) @db.UniqueIdentifier
+  checklistId String    @map("checklist_id") @db.UniqueIdentifier
+  label       String    @db.NVarChar(300)
+  sortOrder   Int       @default(0) @map("sort_order")
+  completedAt DateTime? @map("completed_at") @db.DateTime2
+  completedBy String?   @map("completed_by") @db.UniqueIdentifier
+  notes       String?   @db.NVarChar(1000)
+
+  @@index([checklistId, sortOrder])
+  @@map("job_checklist_items")
+}
+
+model TimeEntry {
+  id              String   @id @default(uuid()) @db.UniqueIdentifier
+  idempotencyKey  String   @unique @map("idempotency_key") @db.NVarChar(100)
+  jobId           String   @map("job_id") @db.UniqueIdentifier
+  staffId         String   @map("staff_id") @db.UniqueIdentifier
+  eventType       String   @map("event_type") @db.NVarChar(20)
+  occurredAt      DateTime @map("occurred_at") @db.DateTime2
+  latitude        Decimal? @db.Decimal(10, 7)
+  longitude       Decimal? @db.Decimal(10, 7)
+  accuracyMeters  Decimal? @map("accuracy_meters") @db.Decimal(10, 2)
+  distanceMeters  Decimal? @map("distance_meters") @db.Decimal(10, 2)
+  validation      String   @db.NVarChar(40)
+  exceptionReason String?  @map("exception_reason") @db.NVarChar(1000)
+  approvedBy      String?  @map("approved_by") @db.UniqueIdentifier
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@unique([jobId, staffId, eventType])
+  @@index([jobId, staffId, occurredAt])
+  @@map("time_entries")
+}
+
+model JobLocation {
+  jobId          String    @map("job_id") @db.UniqueIdentifier
+  staffId        String    @map("staff_id") @db.UniqueIdentifier
+  latitude       Decimal?  @db.Decimal(10, 7)
+  longitude      Decimal?  @db.Decimal(10, 7)
+  accuracyMeters Decimal?  @map("accuracy_meters") @db.Decimal(10, 2)
+  observedAt     DateTime  @map("observed_at") @db.DateTime2
+
+  @@id([jobId, staffId])
+  @@index([observedAt])
+  @@map("job_locations")
+}
+
+model JobMedia {
+  id          String    @id @default(uuid()) @db.UniqueIdentifier
+  jobId       String    @map("job_id") @db.UniqueIdentifier
+  staffId     String    @map("staff_id") @db.UniqueIdentifier
+  mediaType   String    @map("media_type") @db.NVarChar(30)
+  storagePath String    @map("storage_path") @db.NVarChar(500)
+  mimeType    String    @map("mime_type") @db.NVarChar(100)
+  sizeBytes   BigInt    @map("size_bytes")
+  status      String    @default("PendingUpload") @db.NVarChar(30)
+  reviewedBy  String?   @map("reviewed_by") @db.UniqueIdentifier
+  reviewedAt  DateTime? @map("reviewed_at") @db.DateTime2
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([jobId, createdAt])
+  @@map("job_media")
+}
+
+model PortfolioComparison {
+  id           String   @id @default(uuid()) @db.UniqueIdentifier
+  jobId        String   @unique @map("job_id") @db.UniqueIdentifier
+  beforeId     String   @map("before_id") @db.UniqueIdentifier
+  afterId      String   @map("after_id") @db.UniqueIdentifier
+  title        String   @db.NVarChar(140)
+  caption      String?  @db.NVarChar(350)
+  beforePath   String   @map("before_path") @db.NVarChar(500)
+  afterPath    String   @map("after_path") @db.NVarChar(500)
+  isPublished  Boolean  @default(true) @map("is_published")
+  publishedAt  DateTime @default(now()) @map("published_at") @db.DateTime2
+  publishedBy  String   @map("published_by") @db.UniqueIdentifier
+
+  @@index([isPublished, publishedAt])
+  @@map("portfolio_comparisons")
+}
+
+model ContractTemplate {
+  id        String   @id @default(uuid()) @db.UniqueIdentifier
+  name      String   @db.NVarChar(200)
+  scope     String   @default("Client") @db.NVarChar(20)
+  version   Int
+  body      String   @db.NVarChar(Max)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@unique([scope, name, version])
+  @@map("contract_templates")
+}
+
+model Contract {
+  id                   String    @id @default(uuid()) @db.UniqueIdentifier
+  reference            String    @unique @db.NVarChar(40)
+  clientId             String    @map("client_id") @db.UniqueIdentifier
+  templateId           String    @map("template_id") @db.UniqueIdentifier
+  templateVersion      Int       @map("template_version")
+  status               String    @default("Draft") @db.NVarChar(30)
+  renderedBody         String    @map("rendered_body") @db.NVarChar(Max)
+  executedDocumentPath String?   @map("executed_document_path") @db.NVarChar(500)
+  documentHash         String?   @map("document_hash") @db.NVarChar(128)
+  startsAt             DateTime? @map("starts_at") @db.DateTime2
+  endsAt               DateTime? @map("ends_at") @db.DateTime2
+  createdAt            DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([clientId, status])
+  @@map("contracts")
+}
+
+model ContractSignature {
+  id            String   @id @default(uuid()) @db.UniqueIdentifier
+  contractId    String   @map("contract_id") @db.UniqueIdentifier
+  signerUserId  String   @map("signer_user_id") @db.UniqueIdentifier
+  signerName    String   @map("signer_name") @db.NVarChar(200)
+  signerEmail   String   @map("signer_email") @db.NVarChar(320)
+  consentText   String   @map("consent_text") @db.NVarChar(1000)
+  signaturePath String   @map("signature_path") @db.NVarChar(500)
+  ipHash        String?  @map("ip_hash") @db.NVarChar(128)
+  userAgent     String?  @map("user_agent") @db.NVarChar(500)
+  signedAt      DateTime @default(now()) @map("signed_at") @db.DateTime2
+
+  @@unique([contractId, signerUserId])
+  @@map("contract_signatures")
+}
+
+model RecurrenceRule {
+  id         String    @id @default(uuid()) @db.UniqueIdentifier
+  contractId String    @map("contract_id") @db.UniqueIdentifier
+  propertyId String?   @map("property_id") @db.UniqueIdentifier
+  durationMinutes Int  @default(120) @map("duration_minutes")
+  frequency  String    @db.NVarChar(30)
+  interval   Int       @default(1)
+  nextRunAt  DateTime  @map("next_run_at") @db.DateTime2
+  endsAt     DateTime? @map("ends_at") @db.DateTime2
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([isActive, nextRunAt])
+  @@map("recurrence_rules")
+}
+
+model Invoice {
+  id            String   @id @default(uuid()) @db.UniqueIdentifier
+  invoiceNumber String   @unique @map("invoice_number") @db.NVarChar(50)
+  clientId      String   @map("client_id") @db.UniqueIdentifier
+  jobId         String?  @map("job_id") @db.UniqueIdentifier
+  issuedAt      DateTime @map("issued_at") @db.DateTime2
+  dueAt         DateTime @map("due_at") @db.DateTime2
+  subtotal      Decimal  @db.Decimal(12, 2)
+  tax           Decimal  @default(0) @db.Decimal(12, 2)
+  total         Decimal  @db.Decimal(12, 2)
+  currency      String   @default("USD") @db.NVarChar(3)
+  status        String   @default("Issued") @db.NVarChar(30)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([clientId, issuedAt])
+  @@index([status, dueAt])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String  @id @default(uuid()) @db.UniqueIdentifier
+  invoiceId   String  @map("invoice_id") @db.UniqueIdentifier
+  description String  @db.NVarChar(300)
+  quantity    Decimal @db.Decimal(12, 2)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(12, 2)
+  amount      Decimal @db.Decimal(12, 2)
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  @@index([invoiceId, sortOrder])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id             String   @id @default(uuid()) @db.UniqueIdentifier
+  idempotencyKey String   @unique @map("idempotency_key") @db.NVarChar(100)
+  clientId       String   @map("client_id") @db.UniqueIdentifier
+  amount         Decimal  @db.Decimal(12, 2)
+  currency       String   @default("USD") @db.NVarChar(3)
+  paidAt         DateTime @map("paid_at") @db.DateTime2
+  method         String   @db.NVarChar(50)
+  reference      String?  @db.NVarChar(120)
+  status         String   @default("Recorded") @db.NVarChar(30)
+  reversalOfId   String?  @map("reversal_of_id") @db.UniqueIdentifier
+  recordedBy     String   @map("recorded_by") @db.UniqueIdentifier
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([clientId, paidAt])
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  id        String  @id @default(uuid()) @db.UniqueIdentifier
+  paymentId String  @map("payment_id") @db.UniqueIdentifier
+  invoiceId String  @map("invoice_id") @db.UniqueIdentifier
+  amount    Decimal @db.Decimal(12, 2)
+
+  @@unique([paymentId, invoiceId])
+  @@index([invoiceId])
+  @@map("payment_allocations")
+}
+
+model CreditAdjustment {
+  id         String   @id @default(uuid()) @db.UniqueIdentifier
+  clientId   String   @map("client_id") @db.UniqueIdentifier
+  invoiceId  String?  @map("invoice_id") @db.UniqueIdentifier
+  amount     Decimal  @db.Decimal(12, 2)
+  reason     String   @db.NVarChar(500)
+  recordedBy String   @map("recorded_by") @db.UniqueIdentifier
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([clientId, createdAt])
+  @@map("credit_adjustments")
+}
+
+model Lead {
+  id           String    @id @default(uuid()) @db.UniqueIdentifier
+  quoteId      String?   @map("quote_id") @db.UniqueIdentifier
+  clientId     String?   @map("client_id") @db.UniqueIdentifier
+  name         String    @db.NVarChar(200)
+  email        String    @db.NVarChar(320)
+  phone        String?   @db.NVarChar(40)
+  stage        String    @default("New Quote") @db.NVarChar(30)
+  assignedTo   String?   @map("assigned_to") @db.UniqueIdentifier
+  nextFollowUp DateTime? @map("next_follow_up") @db.DateTime2
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  @@index([stage, nextFollowUp])
+  @@index([email])
+  @@map("leads")
+}
+
+model LeadStageHistory {
+  id        String   @id @default(uuid()) @db.UniqueIdentifier
+  leadId    String   @map("lead_id") @db.UniqueIdentifier
+  fromStage String?  @map("from_stage") @db.NVarChar(30)
+  toStage   String   @map("to_stage") @db.NVarChar(30)
+  changedBy String   @map("changed_by") @db.UniqueIdentifier
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([leadId, createdAt])
+  @@map("lead_stage_history")
+}
+
+model LeadFollowUp {
+  id          String    @id @default(uuid()) @db.UniqueIdentifier
+  leadId      String    @map("lead_id") @db.UniqueIdentifier
+  description String    @db.NVarChar(500)
+  dueAt       DateTime  @map("due_at") @db.DateTime2
+  status      String    @default("Pending") @db.NVarChar(30)
+  createdBy   String    @map("created_by") @db.UniqueIdentifier
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime2
+  closedAt    DateTime? @map("closed_at") @db.DateTime2
+  closedBy    String?   @map("closed_by") @db.UniqueIdentifier
+
+  @@index([leadId, status, dueAt])
+  @@map("lead_follow_ups")
+}
+
+model CommunicationLog {
+  id             String   @id @default(uuid()) @db.UniqueIdentifier
+  clientId       String?  @map("client_id") @db.UniqueIdentifier
+  leadId         String?  @map("lead_id") @db.UniqueIdentifier
+  channel        String   @db.NVarChar(30)
+  direction      String   @db.NVarChar(20)
+  recipient      String   @db.NVarChar(320)
+  subject        String?  @db.NVarChar(300)
+  bodySummary    String?  @map("body_summary") @db.NVarChar(1000)
+  deliveryStatus String   @map("delivery_status") @db.NVarChar(30)
+  providerId     String?  @map("provider_id") @db.NVarChar(200)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([leadId, createdAt])
+  @@index([clientId, createdAt])
+  @@map("communication_logs")
+}
+
+model StaffApplication {
+  id          String    @id @default(uuid()) @db.UniqueIdentifier
+  email       String    @db.NVarChar(320)
+  name        String    @db.NVarChar(200)
+  phone       String?   @db.NVarChar(40)
+  experience  String?   @db.NVarChar(2000)
+  status      String    @default("Submitted") @db.NVarChar(30)
+  submittedAt DateTime  @default(now()) @map("submitted_at") @db.DateTime2
+  reviewedBy  String?   @map("reviewed_by") @db.UniqueIdentifier
+  reviewedAt  DateTime? @map("reviewed_at") @db.DateTime2
+
+  @@index([status, submittedAt])
+  @@map("staff_applications")
+}
+
+model StaffDocument {
+  id            String   @id @default(uuid()) @db.UniqueIdentifier
+  applicationId String?  @map("application_id") @db.UniqueIdentifier
+  staffId       String?  @map("staff_id") @db.UniqueIdentifier
+  documentType  String   @map("document_type") @db.NVarChar(50)
+  storagePath   String   @map("storage_path") @db.NVarChar(500)
+  status        String   @default("PendingReview") @db.NVarChar(30)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime2
+  mimeType      String?  @map("mime_type") @db.NVarChar(100)
+  sizeBytes     Int?     @map("size_bytes")
+  reviewedAt    DateTime? @map("reviewed_at") @db.DateTime2
+  reviewedBy    String?  @map("reviewed_by") @db.UniqueIdentifier
+  reviewNotes   String?  @map("review_notes") @db.NVarChar(500)
+
+  @@index([staffId, documentType])
+  @@map("staff_documents")
+}
+
+model StaffAgreement {
+  id                   String    @id @default(uuid()) @db.UniqueIdentifier
+  staffId              String    @map("staff_id") @db.UniqueIdentifier
+  templateId           String    @map("template_id") @db.UniqueIdentifier
+  templateVersion      Int       @map("template_version")
+  reference            String    @unique @db.NVarChar(40)
+  renderedBody         String    @map("rendered_body") @db.NVarChar(Max)
+  status               String    @default("Sent") @db.NVarChar(30)
+  issuedBy             String    @map("issued_by") @db.UniqueIdentifier
+  issuedAt             DateTime  @default(now()) @map("issued_at") @db.DateTime2
+  signerUserId         String?   @map("signer_user_id") @db.UniqueIdentifier
+  signerName           String?   @map("signer_name") @db.NVarChar(200)
+  signerEmail          String?   @map("signer_email") @db.NVarChar(320)
+  signerIpHash         String?   @map("signer_ip_hash") @db.NVarChar(128)
+  consentText          String?   @map("consent_text") @db.NVarChar(500)
+  signedAt             DateTime? @map("signed_at") @db.DateTime2
+  signaturePath        String?   @map("signature_path") @db.NVarChar(500)
+  executedDocumentPath String?   @map("executed_document_path") @db.NVarChar(500)
+  documentHash         String?   @map("document_hash") @db.NVarChar(128)
+
+  @@index([staffId, status])
+  @@map("staff_agreements")
+}
+
+model OnboardingTask {
+  id          String  @id @default(uuid()) @db.UniqueIdentifier
+  code        String  @unique @db.NVarChar(100)
+  label       String  @db.NVarChar(300)
+  description String? @db.NVarChar(1000)
+  resourceUrl String? @map("resource_url") @db.NVarChar(1000)
+  sortOrder   Int     @default(0) @map("sort_order")
+  isRequired  Boolean @default(true) @map("is_required")
+
+  @@map("onboarding_tasks")
+}
+
+model StaffOnboardingProgress {
+  id          String    @id @default(uuid()) @db.UniqueIdentifier
+  staffId     String    @map("staff_id") @db.UniqueIdentifier
+  taskId      String    @map("task_id") @db.UniqueIdentifier
+  status      String    @default("Pending") @db.NVarChar(30)
+  completedAt DateTime? @map("completed_at") @db.DateTime2
+  reviewedBy  String?   @map("reviewed_by") @db.UniqueIdentifier
+  notes       String?   @db.NVarChar(1000)
+
+  @@unique([staffId, taskId])
+  @@index([staffId, status])
+  @@map("staff_onboarding_progress")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.UniqueIdentifier
+  actorUserId String?  @map("actor_user_id") @db.UniqueIdentifier
+  action      String   @db.NVarChar(120)
+  entityType  String   @map("entity_type") @db.NVarChar(80)
+  entityId    String?  @map("entity_id") @db.NVarChar(100)
+  changes     String?  @db.NVarChar(Max)
+  ipHash      String?  @map("ip_hash") @db.NVarChar(128)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}
+
+model NotificationOutbox {
+  id            String    @id @default(uuid()) @db.UniqueIdentifier
+  eventType     String    @map("event_type") @db.NVarChar(100)
+  aggregateType String    @map("aggregate_type") @db.NVarChar(80)
+  aggregateId   String    @map("aggregate_id") @db.NVarChar(100)
+  channel       String    @db.NVarChar(30)
+  recipient     String    @db.NVarChar(320)
+  payload       String    @db.NVarChar(Max)
+  status        String    @default("Pending") @db.NVarChar(30)
+  attempts      Int       @default(0)
+  cycleAttempts Int       @default(0) @map("cycle_attempts")
+  manualRetries Int       @default(0) @map("manual_retries")
+  providerId    String?   @map("provider_id") @db.NVarChar(120)
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.DateTime2
+  lastError     String?   @map("last_error") @db.NVarChar(2000)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime2
+  processedAt   DateTime? @map("processed_at") @db.DateTime2
+
+  @@index([status, nextAttemptAt])
+  @@map("notification_outbox")
+}
+
+model BookingHours {
+  id         String @id @default(uuid()) @db.UniqueIdentifier
+  weekday    Int
+  openMinute Int    @map("open_minute")
+  endMinute  Int    @map("end_minute")
+  capacity   Int
+
+  @@unique([weekday, openMinute])
+  @@map("booking_hours")
+}
+
+model BookingBlackout {
+  day    String @id @db.Char(10)
+  reason String @db.NVarChar(240)
+
+  @@map("booking_blackouts")
+}
+
+model BookingPolicy {
+  id                 Int @id
+  confirmImmediately Boolean @default(false) @map("confirm_immediately")
+  leadMinutes        Int @default(120) @map("lead_minutes")
+  horizonDays        Int @default(90) @map("horizon_days")
+  slotMinutes        Int @default(30) @map("slot_minutes")
+
+  @@map("booking_policy")
+}
+
+model CmsEntry {
+  id            String    @id @default(uuid()) @db.UniqueIdentifier
+  kind          String    @db.NVarChar(20)
+  title         String    @db.NVarChar(160)
+  slug          String    @db.NVarChar(120)
+  draft         String    @db.NVarChar(Max)
+  published     String?   @db.NVarChar(Max)
+  publishedSlug String?   @map("published_slug") @db.NVarChar(120)
+  publishedAt   DateTime? @map("published_at") @db.DateTime2
+  archivedAt    DateTime? @map("archived_at") @db.DateTime2
+  editedBy      String    @map("edited_by") @db.UniqueIdentifier
+  version       Int       @default(1)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.DateTime2
+  revisions     CmsRevision[]
+  routes        CmsRoute[]
+  media         CmsMediaReference[]
+
+  @@unique([kind, slug])
+  @@index([kind, publishedAt, archivedAt])
+  @@map("cms_entries")
+}
+
+model CmsRevision {
+  entryId   String   @map("entry_id") @db.UniqueIdentifier
+  entry     CmsEntry @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  version   Int
+  action    String   @db.NVarChar(20)
+  snapshot  String   @db.NVarChar(Max)
+  editedBy  String   @map("edited_by") @db.UniqueIdentifier
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@id([entryId, version])
+  @@map("cms_entry_revisions")
+}
+
+model CmsRoute {
+  path    String   @id @db.NVarChar(160)
+  entryId String   @map("entry_id") @db.UniqueIdentifier
+  entry   CmsEntry @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([entryId])
+  @@map("cms_routes")
+}
+
+model CmsMedia {
+  id            String    @id @default(uuid()) @db.UniqueIdentifier
+  title         String    @db.NVarChar(160)
+  altText       String    @map("alt_text") @db.NVarChar(300)
+  objectPath    String?   @map("object_path") @db.NVarChar(500)
+  thumbnailPath String?   @map("thumbnail_path") @db.NVarChar(500)
+  width         Int?
+  height        Int?
+  imageBytes    Int?      @map("image_bytes")
+  mimeType      String?   @map("mime_type") @db.NVarChar(40)
+  durationMs    Int?      @map("duration_ms")
+  hasAudio      Boolean   @default(false) @map("has_audio")
+  isArchived    Boolean   @default(false) @map("is_archived")
+  editedBy      String    @map("edited_by") @db.UniqueIdentifier
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.DateTime2
+  references    CmsMediaReference[]
+  testimonials  Testimonial[]
+
+  @@index([isArchived, title])
+  @@map("cms_media")
+}
+
+model CmsMediaReference {
+  entryId String   @map("entry_id") @db.UniqueIdentifier
+  mediaId String   @map("media_id") @db.UniqueIdentifier
+  stage   String   @db.NVarChar(10)
+  entry   CmsEntry @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  asset   CmsMedia @relation(fields: [mediaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([entryId, mediaId, stage])
+  @@index([mediaId, stage])
+  @@map("cms_media_references")
+}
+
+model HeroSettings {
+  id           Int     @id
+  autoplay     Boolean @default(true)
+  intervalMs   Int     @default(6000) @map("interval_ms")
+  transition   String  @default("Fade") @db.NVarChar(12)
+  textPosition String  @default("Left") @map("text_position") @db.NVarChar(10)
+  overlay      Int     @default(72)
+  loop         Boolean @default(true)
+  transitionMs Int     @default(600) @map("transition_ms")
+  showArrows   Boolean @default(true) @map("show_arrows")
+  showIndicators Boolean @default(true) @map("show_indicators")
+  pauseOnInteraction Boolean @default(true) @map("pause_on_interaction")
+
+  @@map("hero_settings")
+}
+
+model DemoProvisioningTarget {
+  id             Int    @id
+  environment    String @db.NVarChar(32)
+  supabaseOrigin String @map("supabase_origin") @db.NVarChar(255)
+
+  @@map("demo_provisioning_targets")
+}
+
+model DemoAdminSeed {
+  email           String   @id @db.NVarChar(320)
+  owner           String   @db.UniqueIdentifier
+  supabaseOrigin  String   @map("supabase_origin") @db.NVarChar(255)
+  supabaseSubject String?  @map("supabase_subject") @db.UniqueIdentifier
+  localUserId     String?  @map("local_user_id") @db.UniqueIdentifier
+  status          String   @default("Pending") @db.NVarChar(20)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  @@map("demo_admin_seeds")
+}
+
+model RealtimeOutbox {
+  id            String    @id @default(uuid()) @db.UniqueIdentifier
+  eventType     String    @map("event_type") @db.NVarChar(100)
+  aggregateType String    @map("aggregate_type") @db.NVarChar(80)
+  aggregateId   String    @map("aggregate_id") @db.NVarChar(100)
+  channel       String    @db.NVarChar(160)
+  payload       String    @db.NVarChar(Max)
+  status        String    @default("Pending") @db.NVarChar(30)
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.DateTime2
+  lastError     String?   @map("last_error") @db.NVarChar(2000)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime2
+  processedAt   DateTime? @map("processed_at") @db.DateTime2
+
+  @@index([status, nextAttemptAt])
+  @@map("realtime_outbox")
+}
