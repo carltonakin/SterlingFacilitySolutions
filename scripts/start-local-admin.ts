@@ -10,7 +10,7 @@ async function start() {
   if (process.env.NODE_ENV && process.env.NODE_ENV !== "development") {
     throw new Error("Local admin is available in development only.");
   }
-  const port = process.argv[2] ?? "3100";
+  const port = process.argv[2] ?? process.env.PORT ?? "3000";
   if (!/^\d{4,5}$/.test(port) || Number(port) > 65535) throw new Error("Choose a four- or five-digit local port.");
   process.env.NODE_ENV = "development";
   process.env.PORT = port;

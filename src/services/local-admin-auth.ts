@@ -25,9 +25,9 @@ export async function seededLocalAdmin(): Promise<AuthContext | undefined> {
   if (grant) return { userId: user.id, subject: user.supabaseSubject, email: user.email, roles: ["Admin"] };
 }
 
-export async function startLocalAdminSession(request: Request, email: string, password: string) {
+export async function startLocalAdminSession(request: Request, username: string, password: string) {
   const hash = env.LOCAL_ADMIN_PASSWORD_HASH;
-  if (!hash || !localAdminRequest(request) || email.toLowerCase() !== localAdminEmail ||
+  if (!hash || !localAdminRequest(request) || username.toLowerCase() !== localAdminEmail ||
       !await verifyLocalAdminPassword(password, hash) || !await seededLocalAdmin()) return;
 
   const now = Date.now();

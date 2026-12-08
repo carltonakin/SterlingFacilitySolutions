@@ -3,7 +3,7 @@ import rateLimit from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { env, integrations } from "../config/env.js";
-import { localAdminSubject } from "../config/local-admin.js";
+import { localAdminEmail, localAdminSubject } from "../config/local-admin.js";
 import { HttpError } from "../lib/http-error.js";
 import { authenticate } from "../middleware/auth.js";
 import { prisma } from "../lib/prisma.js";
@@ -14,12 +14,20 @@ import { endLocalAdminSession, localAdminRequest, seededLocalAdmin, startLocalAd
 export const authRouter = Router();
 
 const magicLinkLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 5, standardHeaders: "draft-8", legacyHeaders: false });
+const passwordLoginLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 5, standardHeaders: "draft-8", legacyHeaders: false });
+const passwordCredentials = z.strictObject({
+  username: z.string().trim().pipe(z.email().max(320)),
+  password: z.string().min(1).max(128)
+});
 
 authRouter.post("/magic-link", magicLinkLimiter, async (request, response) => {
-  if (!integrations.supabase || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-    throw new HttpError(503, "Magic-link login has not been configured yet.", "AUTH_UNAVAILABLE");
-  }
   const { email } = z.object({ email: z.email().max(320) }).parse(request.body);
+  if (env.NODE_ENV === "development" && email.toLowerCase() === localAdminEmail) {
+    throw new HttpError(400, "Refresh the portal and sign in with your username and password.", "PASSWORD_REQUIRED");
+  }
+  if (!integrations.supabase || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    throw new HttpError(503, "Refresh the portal and sign in with your username and password.", "AUTH_UNAVAILABLE");
+  }
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
   });
@@ -29,6 +37,32 @@ authRouter.post("/magic-link", magicLinkLimiter, async (request, response) => {
   });
   if (error) throw new HttpError(502, "The login email could not be sent.", "AUTH_PROVIDER_ERROR");
   response.status(202).json({ message: "Check your email for a secure sign-in link." });
+});
+
+authRouter.post("/password", passwordLoginLimiter, async (request, response) => {
+  const input = passwordCredentials.safeParse(request.body);
+  const failed = () => new HttpError(401, "Username or password is incorrect.", "PASSWORD_LOGIN_FAILED");
+  if (!input.success) throw failed();
+  const { username, password } = input.data;
+  const email = username.toLowerCase();
+  if (env.NODE_ENV === "development" && email === localAdminEmail) {
+    if (!env.LOCAL_ADMIN_PASSWORD_HASH) {
+      throw new HttpError(503, "Start the local administrator portal with npm run dev:local-admin and open the URL it prints.", "AUTH_UNAVAILABLE");
+    }
+    const accessToken = await startLocalAdminSession(request, email, password);
+    if (!accessToken) throw failed();
+    response.json({ data: { accessToken } });
+    return;
+  }
+  if (!integrations.supabase || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    throw new HttpError(503, "Username and password sign-in has not been configured yet.", "AUTH_UNAVAILABLE");
+  }
+  const publicAuth = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+  });
+  const { data, error } = await publicAuth.auth.signInWithPassword({ email, password }).catch(() => { throw failed(); });
+  if (error || !data.session) throw failed();
+  response.json({ data: { accessToken: data.session.access_token } });
 });
 
 async function enabledDemoAccount() {
@@ -53,10 +87,13 @@ authRouter.get("/local-password", async (request, response) => {
   response.json({ data: { available: localAdminRequest(request) && Boolean(await seededLocalAdmin()) } });
 });
 
-authRouter.post("/local-password", demoLoginLimiter, async (request, response) => {
-  const input = z.strictObject({ email: z.email().max(320), password: z.string().min(1).max(128) }).safeParse(request.body);
-  const accessToken = input.success && await startLocalAdminSession(request, input.data.email, input.data.password);
-  if (!accessToken) throw new HttpError(401, "Local sign-in failed.", "LOCAL_LOGIN_FAILED");
+authRouter.post("/local-password", passwordLoginLimiter, async (request, response) => {
+  const input = passwordCredentials.or(z.strictObject({
+    email: z.email().max(320),
+    password: passwordCredentials.shape.password
+  }).transform(({ email, password }) => ({ username: email, password }))).safeParse(request.body);
+  const accessToken = input.success && await startLocalAdminSession(request, input.data.username, input.data.password);
+  if (!accessToken) throw new HttpError(401, "Username or password is incorrect.", "LOCAL_LOGIN_FAILED");
   response.json({ data: { accessToken } });
 });
 

@@ -61,7 +61,7 @@ See [API endpoints](docs/api.md), [staging and cutover](docs/cutover.md) and the
 
 ## Local administrator without Supabase
 
-With the migrated development database and its synthetic administrator seeded, run `npm run dev:local-admin` on the same computer. The app serves only `127.0.0.1`, defaults to port 3100, and reads or creates the sign-in details in `SterlingFacilitySolutions/local-admin-sign-in.txt` under your Windows LocalAppData directory. Open **Local administrator sign-in** in [the local portal](http://127.0.0.1:3100/portal.html) and use the credentials in that file. The existing database account and Admin role control access. Sign-out and server restarts revoke the local session.
+With the migrated development database and its synthetic administrator seeded, run `npm run dev:local-admin` on the same computer. The app serves only `127.0.0.1`, uses the configured port (3000 by default), and reads or creates the sign-in details in `SterlingFacilitySolutions/local-admin-sign-in.txt` under your Windows LocalAppData directory. Open [the local portal](http://127.0.0.1:3000/portal.html) and enter the email from that file as your username, along with the saved password. The existing database account and Admin role control access. Sign-out and server restarts revoke the local session.
 
 ## Isolated demo administrator
 

@@ -123,7 +123,15 @@ export function createApp(options: { identityVerifier?: IdentityVerifier } = {})
       response.type("html").send(publicEntryHtml(kind, page));
     });
   }
-  app.use(express.static(path.join(process.cwd(), "public"), { maxAge: env.NODE_ENV === "production" ? "1h" : 0, extensions: ["html"] }));
+  app.use(express.static(publicRoot, {
+    maxAge: env.NODE_ENV === "production" ? "1h" : 0,
+    extensions: ["html"],
+    setHeaders(response, filePath) {
+      if (["portal.html", "portal.js"].includes(path.basename(filePath))) {
+        response.setHeader("Cache-Control", "no-cache");
+      }
+    }
+  }));
   app.use(notFound);
   app.use(errorHandler);
   return app;

@@ -617,51 +617,34 @@ async function initialize() {
     sessionStorage.removeItem(tokenKey);
     location.reload();
   });
-  const localPasswordRoute = "/api/auth/local-password";
-  const local = await request(localPasswordRoute).then(({ data }) => data.available).catch(() => false);
-  try {
-    const config = await request("/api/public/config");
-    if (!config.integrations.authentication) {
-      $("#auth-notice").hidden = false;
-      $("#auth-notice").textContent = local ? "Use local administrator sign-in to access the dashboard on this computer." : "Email sign-in requires Supabase configuration.";
-      $("#login-form").hidden = local;
-    }
-  } catch { /* Login request will show actionable failure. */ }
   if (sessionStorage.getItem(tokenKey)) {
     try { await showPortal((await request("/api/auth/profile")).data); return; }
     catch { sessionStorage.removeItem(tokenKey); }
   }
-  $("#login-form").addEventListener("submit", async (event) => {
+  const form = $("#login-form");
+  const submit = $("button[type=submit]", form);
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
     const result = $("#login-result");
-    result.textContent = "Sending secure link…";
+    const values = Object.fromEntries(new FormData(form));
+    result.textContent = "Signing in…";
     result.classList.remove("error");
     try {
-      const response = await request("/api/auth/magic-link", { method: "POST", body: JSON.stringify({ email: new FormData(event.target).get("email") }) });
-      result.textContent = response.message;
-    } catch (error) { result.textContent = error.message; result.classList.add("error"); }
-  });
-  const demo = $("#demo-sign-in");
-  const form = $("#demo-login-form");
-  const passwordRoute = local ? localPasswordRoute : "/api/auth/demo-password";
-  if (local) {
-    $("summary", demo).textContent = "Local administrator sign-in";
-    demo.hidden = false;
-    demo.open = true;
-  } else {
-    request(passwordRoute).then(({ data }) => { demo.hidden = !data.available; }).catch(() => {});
-  }
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const values = Object.fromEntries(new FormData(form));
-    portalAction($("#demo-login-result"), async () => {
-      const { data } = await request(passwordRoute, jsonRequest(values));
+      const { data } = await request("/api/auth/password", jsonRequest(values));
       form.reset();
       sessionStorage.setItem(tokenKey, data.accessToken);
       try { await showPortal((await request("/api/auth/profile")).data); }
       catch (error) { sessionStorage.removeItem(tokenKey); throw error; }
-    });
+    } catch (error) {
+      result.textContent = error.message;
+      result.classList.add("error");
+    } finally {
+      submit.disabled = false;
+    }
   });
+  submit.disabled = false;
 }
 
 document.addEventListener("DOMContentLoaded", initialize);

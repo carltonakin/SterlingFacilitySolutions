@@ -5,6 +5,18 @@ import { contentUrl } from "../src/domain/cms-content.js";
 import { adminBookingMessage, adminBookingNotices } from "../src/services/booking-notice.js";
 
 describe("website content and booking alerts", () => {
+  it("presents username and password as the primary portal sign-in", () => {
+    const html = readFileSync("public/portal.html", "utf8");
+    const script = readFileSync("public/portal.js", "utf8");
+    expect(html).toContain('name="username"');
+    expect(html).toContain('name="password"');
+    expect(html).toContain('autocomplete="username"');
+    expect(html).not.toContain("Email my secure link");
+    expect(html).toContain('method="post"');
+    expect(script).toContain('request("/api/auth/password"');
+    expect(script).not.toContain('request("/api/auth/magic-link"');
+  });
+
   it("accepts internal and HTTPS destinations and rejects unsafe or credential-bearing links", () => {
     expect(contentUrl.parse("/book?service=office")).toBe("/book?service=office");
     expect(contentUrl.safeParse("https://example.invalid/services").success).toBe(true);
