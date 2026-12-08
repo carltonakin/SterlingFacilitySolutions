@@ -9,11 +9,11 @@ const optionalString = z.preprocess(emptyToUndefined, z.string().trim().min(1).o
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.string().default("3000").transform((value, context) => {
+  PORT: z.string().trim().default("3000").transform((value, context) => {
     if (value.startsWith("\\\\.\\pipe\\")) return value;
     const port = Number(value);
     if (/^\d+$/.test(value) && port >= 1 && port <= 65535) return port;
-    context.addIssue({ code: "custom", message: "Expected a TCP port or an IIS named pipe." });
+    context.addIssue({ code: "custom", message: "Expected a TCP port or an IIS named pipe. On IIS, check the port assigned by HttpPlatformHandler." });
     return z.NEVER;
   }),
   APP_BASE_URL: z.string().url().default("http://localhost:3000"),
@@ -92,7 +92,10 @@ const schema = z.object({
   }
 });
 
-const parsed = schema.safeParse(process.env);
+// HttpPlatformHandler assigns the backend port. Read it directly so a stale
+// PORT value or an unexpanded IIS placeholder cannot override the listener.
+const platformPort = process.env.HTTP_PLATFORM_PORT?.trim();
+const parsed = schema.safeParse({ ...process.env, PORT: platformPort || process.env.PORT });
 if (!parsed.success) {
   const details = parsed.error.issues.map((issue) => `${issue.path.join(".") || "environment"}: ${issue.message}`).join("; ");
   throw new Error(`Invalid environment configuration: ${details}`);
