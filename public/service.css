@@ -4,22 +4,20 @@
 .service-hero p:not(.eyebrow) { max-width: 43rem; font-size: 1.12rem; }
 
 .service-hero[data-service="commercial-office-cleaning"] {
-  --section-photo: url("/assets/section-backgrounds/office.webp");
-  --section-photo-position: center 58%;
+  --section-photo: url("/assets/section-backgrounds/commercial-office.webp");
+  --section-photo-position: center 12%;
 }
 .service-hero[data-service="residential-deep-cleaning"] {
-  --section-photo: url("/assets/service-photos/residential-background.webp");
-  --section-photo-position: center 54%;
-  --service-photo-focus: center 36%;
+  --section-photo: url("/assets/section-backgrounds/residential-deep-cleaning.webp");
+  --section-photo-position: center 18%;
 }
 .service-hero[data-service="move-in-move-out"] {
-  --section-photo: url("/assets/service-photos/vacant-apartment.webp");
-  --section-photo-position: center 58%;
+  --section-photo: url("/assets/section-backgrounds/move-in-move-out.webp");
+  --section-photo-position: center 35%;
 }
 .service-hero[data-service="specialized-add-ons"] {
-  --section-photo: url("/assets/service-photos/glass-cleaning.webp");
-  --section-photo-mobile-position: 28% center;
-  --service-photo-focus: center 33%;
+  --section-photo: url("/assets/section-backgrounds/specialized-add-ons.webp");
+  --section-photo-position: center 40%;
 }
 
 .service-panel {

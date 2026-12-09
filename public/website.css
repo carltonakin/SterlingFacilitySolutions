@@ -180,27 +180,29 @@ body:not(.portal-body) :is(.hero, .home-banners, .process-section, .faq-section,
 }
 
 #process {
-  --section-photo: url("/assets/section-backgrounds/cleaning.webp");
-  --section-photo-position: center 34%;
-  --section-photo-mobile-position: 70% center;
+  --section-photo: url("/assets/section-backgrounds/home-process.webp");
+  --section-photo-position: center 18%;
 }
-#contact { --section-photo: url("/assets/section-backgrounds/office.webp"); --section-photo-position: center 58%; }
+#contact { --section-photo: url("/assets/section-backgrounds/home-contact.webp"); --section-photo-position: center 35%; }
+#hero-fallback { --section-photo: url("/assets/section-backgrounds/home-hero.webp"); --section-photo-position: center top; }
 
-body:not(.portal-body) :is(#process, #contact, .service-hero[data-service]) {
+body:not(.portal-body) :is(#process, #contact, #hero-fallback, .service-hero[data-service]) {
   background-color: var(--public-section);
-  background-image: linear-gradient(100deg, var(--public-section) -30%, transparent 82%), var(--section-photo);
-  background-blend-mode: normal, screen;
+  background-image: linear-gradient(105deg, rgb(229 229 229 / .98), rgb(229 229 229 / .85) 58%, rgb(229 229 229 / .77)), var(--section-photo);
   background-position: center, var(--section-photo-position, center);
   background-repeat: no-repeat;
   background-size: cover;
 }
 
 @media (max-width: 640px) {
-  body:not(.portal-body) :is(#process, #contact, .service-hero[data-service]) {
-    background-image: linear-gradient(170deg, var(--public-section) -30%, transparent 74%), var(--section-photo);
+  body:not(.portal-body) :is(#process, #contact, #hero-fallback, .service-hero[data-service]) {
+    background-image: linear-gradient(170deg, rgb(229 229 229 / .96), rgb(229 229 229 / .84)), var(--section-photo);
     background-position: center, var(--section-photo-mobile-position, 62% center);
   }
 }
+
+.hero-fallback-photo { display: block; width: 100%; height: 24rem; object-fit: cover; object-position: 56% 40%; }
+@media (max-width: 640px) { .hero-fallback-photo { height: 18rem; } }
 
 body:not(.portal-body) :is(.trust-row, .process-copy p:not(.eyebrow), .process-list p,
   .contact-grid > div > p:not(.eyebrow), .service-hero p:not(.eyebrow), .service-panel ul,
