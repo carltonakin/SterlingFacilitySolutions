@@ -3,6 +3,7 @@ import path from "node:path";
 import type { PrismaClient } from "@prisma/client";
 import sharp from "sharp";
 import { slideContent } from "../src/domain/cms-content.js";
+import { inspectVideo } from "../src/domain/website-media.js";
 import { checkMedia, history, lockCms, syncReferences } from "../src/services/cms-service.js";
 
 const starterSlides = [
@@ -23,32 +24,47 @@ const starterSlides = [
     headline: "Care for the details you touch every day",
     subheading: "Schedule cleaning for your workplace or home.",
     altText: "A Black woman wiping a glass shower partition with a microfiber cloth", focalPoint: { x: 55, y: 32 }
+  },
+  {
+    // Clip and poster frames by Gustavo Fring: https://www.pexels.com/video/6496244/
+    slug: "living-room-cleaning", file: "vacuuming", title: "Living room cleaning",
+    headline: "A cleaner home, room by room",
+    subheading: "Book a residential clean for the rooms you use every day.",
+    altText: "A Black woman vacuuming a bright living room", focalPoint: { x: 65, y: 12 },
+    video: true
   }
 ] as const;
 
 export async function seedWebsiteBanners(prisma: PrismaClient, actor: string) {
   if (await prisma.cmsEntry.count({ where: { kind: "Slide" } })) return;
   const slides = await Promise.all(starterSlides.map(async (slide, index) => {
+    const isVideo = "video" in slide;
     const assetPrefix = `61010000-0000-4000-8000-0000000000${index + 1}`;
     const desktop = assetPrefix + "1";
     const mobile = assetPrefix + "2";
+    const clip = assetPrefix + "3";
     const files = [
-      { id: desktop, file: slide.file + ".webp", name: "photo" },
-      { id: mobile, file: slide.file + "-mobile.webp", name: "mobile photo" }
+      { id: desktop, file: slide.file + ".webp", name: isVideo ? "poster" : "photo" },
+      { id: mobile, file: slide.file + "-mobile.webp", name: "mobile photo" },
+      ...(isVideo ? [{ id: clip, file: slide.file + ".mp4", name: "video" }] : [])
     ];
     const media = await Promise.all(files.map(async ({ id, file, name }) => {
       const bytes = await readFile(path.resolve("assets", "homepage-banners", file));
-      const { width, height } = await sharp(bytes).metadata();
+      const mimeType = file.endsWith(".mp4") ? "video/mp4" : "image/webp";
+      const metadata = mimeType === "video/mp4" ? inspectVideo(bytes, mimeType) : await sharp(bytes).metadata();
       return {
-        id, title: `${slide.title} (${name})`, altText: slide.altText, mimeType: "image/webp",
+        id, title: `${slide.title} (${name})`, altText: slide.altText, mimeType,
         objectPath: "bundled/homepage/" + file, imageBytes: bytes.length,
-        width, height, editedBy: actor
+        width: metadata.width, height: metadata.height, editedBy: actor,
+        durationMs: "durationMs" in metadata ? metadata.durationMs : null,
+        hasAudio: "hasAudio" in metadata && metadata.hasAudio
       };
     }));
     const draft = slideContent.parse({
       slug: slide.slug, title: slide.title, headline: slide.headline, subheading: slide.subheading,
       altText: slide.altText, focalPoint: slide.focalPoint, sortOrder: index,
-      mediaType: "Image", mediaAssetId: desktop, mobileImageId: mobile,
+      mediaType: isVideo ? "Video" : "Image", mediaAssetId: isVideo ? clip : desktop,
+      mobileImageId: mobile, posterAssetId: isVideo ? desktop : undefined,
       headlineColor: "#ffffff", subheadingColor: "#ffffff", overlayOpacity: 58,
       cta: { label: "Book Online", url: "/book" }
     });

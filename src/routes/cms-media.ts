@@ -177,7 +177,7 @@ function serveAsset(publicView: boolean) {
       response.type("image/webp").sendFile(path.resolve("assets", "sample-portraits", path.basename(key)), { cacheControl: false });
       return;
     }
-    if (/^bundled\/homepage\/(?:(?:office|residential|surface-cleaning)(?:-mobile)?\.webp|surface-cleaning\.mp4)$/.test(key)) {
+    if (/^bundled\/homepage\/(?:(?:office|residential|surface-cleaning|vacuuming)(?:-mobile)?\.webp|(?:surface-cleaning|vacuuming)\.mp4)$/.test(key)) {
       response.type(asset.mimeType).sendFile(path.resolve("assets", "homepage-banners", path.basename(key)), { cacheControl: false });
       return;
     }
