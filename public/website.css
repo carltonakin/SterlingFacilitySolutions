@@ -21,7 +21,7 @@
   .cms-nav-links { position: absolute; right: 0; top: 2rem; min-width: 13rem; max-width: min(23rem, 75vw); max-height: 65vh; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: .7rem; box-shadow: var(--shadow); }
 }
 .home-banners { background: var(--deepest); color: #fff; }
-.banner-stage { height: clamp(25rem, 53vw, 35rem); }
+.banner-stage { height: clamp(25rem, 53vw, 35rem); container-type: inline-size; }
 .banner-panel { position: relative; isolation: isolate; height: 100%; display: grid; align-items: center; overflow: auto; }
 .banner-panel picture, .banner-panel picture img, .banner-panel video, .banner-panel::after { position: absolute; inset: 0; width: 100%; height: 100%; }
 .banner-panel picture { z-index: -2; }
@@ -30,8 +30,19 @@
 .banner-panel::after { content: ""; z-index: -1; background: var(--banner-overlay-color, #04101d); opacity: var(--banner-overlay, .72); pointer-events: none; }
 .banner-copy { padding-block: 1rem; display: flex; }
 .banner-copy-inner { padding: clamp(1rem, 3vw, 2rem); max-width: min(100%, 48rem); }
-.banner-copy h1 { font-size: clamp(2.4rem, 6vw, 5rem); line-height: 1.05; margin: 0 0 1rem; overflow-wrap: anywhere; }
-.banner-copy p { font-size: clamp(1rem, 2vw, 1.2rem); max-width: 42rem; }
+.banner-headline {
+  color: var(--banner-headline-color, var(--public-heading));
+  font-size: calc(clamp(2.4rem, 6cqw, 5rem) * var(--banner-headline-size, 80) / 80);
+  line-height: 1.05;
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+.banner-copy p {
+  color: var(--banner-subheading-color, var(--public-ink));
+  font-size: calc(clamp(1rem, 2cqw, 1.2rem) * var(--banner-subheading-size, 19.2) / 19.2);
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
 .home-banners[data-position="Center"] .banner-copy { text-align: center; justify-content: center; }
 .home-banners[data-position="Center"] .banner-copy p { margin-inline: auto; }
 .home-banners[data-position="Right"] .banner-copy { text-align: right; justify-content: flex-end; }
@@ -72,9 +83,7 @@
 #demo-sign-in { margin-top: 1.2rem; }
 .cms-device-preview { margin-block: .8rem 1.4rem; }
 .cms-device-preview.mobile { width: min(100%, 24rem); }
-.cms-device-preview .banner-stage { height: 20rem; }
-.cms-device-preview .banner-copy h3 { color: var(--public-heading); font-size: clamp(1.2rem, 3vw, 1.9rem); }
-.cms-device-preview .banner-copy p { color: var(--public-ink); }
+.cms-device-preview.mobile .banner-stage { height: 25rem; }
 .cms-preview-video { width: min(100%, 42rem); margin-block: .6rem; background: var(--deepest); }
 .cms-media-fields { display: grid; gap: .75rem; min-width: 0; border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; }
 .content-page { max-width: 52rem; }
@@ -147,7 +156,7 @@ body:not(.portal-body) {
   color-scheme: light;
 }
 
-body:not(.portal-body) :is(h1, h2, h3, .hero h1 em, .brand strong, .feedback-author strong) { color: var(--public-heading); }
+body:not(.portal-body) :is(h1, h2, h3, .hero h1 em, .brand strong, .feedback-author strong):not(.banner-headline) { color: var(--public-heading); }
 
 body:not(.portal-body) :is(.brand small, .primary-nav, .footer-grid nav,
   .process-list strong, .process-list > li > span, .service-panel strong,

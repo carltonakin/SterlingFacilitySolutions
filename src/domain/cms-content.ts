@@ -36,6 +36,7 @@ export const structuredContent = z.strictObject({
 
 export const transitionEffect = z.enum(["none", "fade", "slide_left", "slide_right", "zoom"]);
 const displayDuration = z.number().int().min(2000).max(60000);
+const hexColor = z.string().regex(/^#[a-fA-F0-9]{6}$/);
 export const slideContent = z.strictObject({
   title: z.string().trim().min(1).max(160),
   slug: cmsSlug,
@@ -47,11 +48,15 @@ export const slideContent = z.strictObject({
   captionsAssetId: z.uuid().optional(),
   altText: z.string().trim().max(300),
   headline: z.string().trim().min(1).max(160),
+  headlineColor: hexColor.optional(),
+  headlineSize: z.number().int().min(32).max(96).optional(),
   subheading: z.string().trim().max(400).default(""),
+  subheadingColor: hexColor.optional(),
+  subheadingSize: z.number().int().min(16).max(40).optional(),
   cta: button.optional(),
   sortOrder: z.number().int().min(0).max(9999).default(0),
   isActive: z.boolean().default(true),
-  overlayColor: z.string().regex(/^#[a-fA-F0-9]{6}$/).optional(),
+  overlayColor: hexColor.optional(),
   overlayOpacity: z.number().int().min(0).max(90).optional(),
   textAlignment: z.enum(["Left", "Center", "Right"]).optional(),
   focalPoint: z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) }).default({ x: 50, y: 50 }),

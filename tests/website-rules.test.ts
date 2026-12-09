@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { contentUrl } from "../src/domain/cms-content.js";
+import { contentUrl, slideContent } from "../src/domain/cms-content.js";
 import { adminBookingMessage, adminBookingNotices } from "../src/services/booking-notice.js";
 
 describe("website content and booking alerts", () => {
@@ -25,6 +25,50 @@ describe("website content and booking alerts", () => {
     }
   });
 
+  it("accepts optional banner typography and validates the color and size of each text element", () => {
+    const existing = {
+      title: "Residential cleaning", slug: "residential-cleaning", headline: "Come home to a fresh start",
+      altText: "", imageId: "10000000-0000-4000-8000-000000000099"
+    };
+    expect(slideContent.parse(existing).headlineColor).toBeUndefined();
+    const typography = { headlineColor: "#FFcc66", headlineSize: 72, subheadingColor: "#ffffff", subheadingSize: 24 };
+    expect(slideContent.parse({ ...existing, ...typography })).toMatchObject(typography);
+    for (const invalid of [
+      { headlineColor: "red" }, { subheadingColor: "#fff" },
+      { headlineSize: 97 }, { headlineSize: 48.5 }, { subheadingSize: 15 }, { subheadingSize: "20" }
+    ]) {
+      expect(slideContent.safeParse({ ...existing, ...invalid }).success).toBe(false);
+    }
+  });
+
+  it("uses typography from the CMS form in both draft previews and lets editors reset each value", async () => {
+    const form = new FormData();
+    const fields = {
+      headline: "Come home to a fresh start", subheading: "Book a detailed clean",
+      headlineColor: "#ffcc66", headlineSize: "72", subheadingColor: "#ffffff", subheadingSize: "24"
+    };
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    const devices = { innerHTML: "" };
+    const root = { innerHTML: "", querySelectorAll: () => [] };
+    const globals = {
+      form, root, FormData: function () { return form; },
+      escapeHtml: (value: string | undefined) => value ?? "",
+      $: () => devices,
+      request: async () => ({ data: { overlay: 72, textPosition: "Left" } })
+    };
+    const scripts = ["public/banner-typography.js", "public/portal-cms.js"].map((file) => readFileSync(file, "utf8")).join("\n");
+    const context = scripts + "\npreviewCmsDraft('Slide', readCmsForm('Slide', form), root);";
+    await runInNewContext(context, { ...globals });
+    expect(devices.innerHTML.match(/--banner-headline-color:#ffcc66;--banner-headline-size:72;--banner-subheading-color:#ffffff;--banner-subheading-size:24/g)).toHaveLength(2);
+
+    form.set("headlineColorDefault", "on");
+    form.set("subheadingSize", "");
+    await runInNewContext(context, { ...globals });
+    expect(devices.innerHTML.match(/--banner-headline-size:72;--banner-subheading-color:#ffffff/g)).toHaveLength(2);
+    expect(devices.innerHTML).not.toContain("--banner-headline-color");
+    expect(devices.innerHTML).not.toContain("--banner-subheading-size");
+  });
+
   it("deduplicates recipients and uses the business timezone and a protected booking link in alerts", () => {
     const phone = "+12025550122";
     const row = {
@@ -41,9 +85,11 @@ describe("website content and booking alerts", () => {
   });
 
   it("rotates images and videos, recovers blocked playback, and honors manual navigation and motion preferences", async () => {
-    type Slide = { mediaType?: string; imageId?: string; mediaAssetId?: string; posterAssetId?: string; mobileImageId?: string; headline: string; durationMs?: number; videoAdvance?: string };
+    type Slide = { mediaType?: string; imageId?: string; mediaAssetId?: string; posterAssetId?: string; mobileImageId?: string; headline: string; durationMs?: number; videoAdvance?: string;
+      headlineColor?: string; headlineSize?: number; subheadingColor?: string; subheadingSize?: number };
     function preview(reducedMotion: boolean, slides: Slide[] = [
-      { imageId: "first", mobileImageId: "first-mobile", headline: "Residential" },
+      { imageId: "first", mobileImageId: "first-mobile", headline: "Residential",
+        headlineColor: "#ffcc66", headlineSize: 72, subheadingColor: "#ffffff", subheadingSize: 24 },
       { imageId: "second", headline: "Commercial" }
     ], autoplayBlocked = false) {
       let scheduled: (() => void) | undefined;
@@ -92,7 +138,8 @@ describe("website content and booking alerts", () => {
         setTimeout: (callback: () => void, ms: number) => { scheduled = callback; duration = ms; },
         clearTimeout: () => { scheduled = undefined; duration = undefined; }
       };
-      runInNewContext(readFileSync("public/website.js", "utf8") + "\nshowHomeBanners(root, slides, settings);", globals);
+      const scripts = ["public/banner-typography.js", "public/website.js"].map((file) => readFileSync(file, "utf8")).join("\n");
+      runInNewContext(scripts + "\nshowHomeBanners(root, slides, settings);", globals);
       return { stage, status, play, fallback, indicators, video, scheduled: () => scheduled, duration: () => duration,
         setBusy(value: boolean) { busy = value; listeners.get(value ? "pointerenter" : "pointerleave")?.(); },
         next: () => listeners.get('click{"step":"1"}')?.(),
@@ -103,9 +150,11 @@ describe("website content and booking alerts", () => {
     expect(normal.fallback.hidden).toBe(true);
     expect(normal.stage.innerHTML).toContain("/api/public/cms/media/first-mobile");
     expect(normal.stage.innerHTML).toContain('fetchpriority="high"');
+    expect(normal.stage.innerHTML).toContain("--banner-headline-color:#ffcc66;--banner-headline-size:72;--banner-subheading-color:#ffffff;--banner-subheading-size:24");
     expect(normal.stage.innerHTML).not.toContain("/api/public/cms/media/second");
     normal.scheduled()?.();
     expect(normal.stage.innerHTML).toContain("Commercial");
+    expect(normal.stage.innerHTML).not.toContain("--banner-headline-color");
     expect(normal.indicators[1]?.attributes.get("aria-current")).toBe("true");
     normal.setBusy(true);
     expect(normal.scheduled()).toBeUndefined();

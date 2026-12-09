@@ -107,6 +107,13 @@ async function cmsEditor(kind, root, id, refreshList) {
       };
       type.addEventListener("change", toggle);
       toggle();
+      for (const picker of form.querySelectorAll("[data-banner-color-default]")) {
+        const useDefault = form.elements.namedItem(picker.name + "Default");
+        picker.addEventListener("input", () => { useDefault.checked = false; });
+        useDefault.addEventListener("change", () => {
+          if (useDefault.checked) picker.value = picker.dataset.bannerColorDefault;
+        });
+      }
     }
     const blocks = $("[data-blocks]", form);
     if (blocks) {
@@ -175,6 +182,11 @@ async function cmsEditor(kind, root, id, refreshList) {
   root.append(exit);
 }
 
+function bannerColorField(name, label, value, fallback) {
+  return `<div><label>${label} font color<input name="${name}" type="color" data-banner-color-default="${fallback}" value="${escapeHtml(value ?? fallback)}"></label>
+    <label class="checkbox-label"><input name="${name}Default" type="checkbox" ${checked(value == null)}> Use default ${label.toLowerCase()} color</label></div>`;
+}
+
 function slideFields(draft, images) {
   const image = draft.mediaType !== "Video" ? draft.mediaAssetId ?? draft.imageId : undefined;
   return `<div class="portal-filter-grid"><label>Media type<select name="mediaType">${textOptions(["Image", "Video"], draft.mediaType)}</select></label>
@@ -190,7 +202,16 @@ function slideFields(draft, images) {
     <label>Mobile image or poster (optional)<select data-media-select name="mobileImageId">${selectedImage(images, draft.mobileImageId, "Use the desktop image or poster")}</select></label>
     <label>Accessible image or video description<input name="altText" maxlength="300" value="${escapeHtml(draft.altText)}"></label>
     <label>Headline<input name="headline" maxlength="160" value="${escapeHtml(draft.headline)}" required></label>
-    <label>Subheading<textarea name="subheading" maxlength="400">${escapeHtml(draft.subheading)}</textarea></label>
+    <label>Subheadline<textarea name="subheading" maxlength="400">${escapeHtml(draft.subheading)}</textarea></label>
+    <fieldset class="cms-media-fields"><legend>Banner text style</legend>
+      <div class="portal-filter-grid">
+        ${bannerColorField("headlineColor", "Headline", draft.headlineColor, "#8a6200")}
+        <label>Headline font size (px)<input name="headlineSize" type="number" min="32" max="96" value="${escapeHtml(draft.headlineSize)}" placeholder="Site default"></label>
+        ${bannerColorField("subheadingColor", "Subheadline", draft.subheadingColor, "#0063ad")}
+        <label>Subheadline font size (px)<input name="subheadingSize" type="number" min="16" max="40" value="${escapeHtml(draft.subheadingSize)}" placeholder="Site default"></label>
+      </div>
+      <p class="portal-help">Sizes scale down on smaller screens. Leave a size blank to use the site default.</p>
+    </fieldset>
     <div class="portal-filter-grid"><label>Button label<input name="ctaLabel" maxlength="80" value="${escapeHtml(draft.cta?.label)}" placeholder="Book Online"></label>
     <label>Button URL<input name="ctaUrl" maxlength="1000" value="${escapeHtml(draft.cta?.url)}" placeholder="/book"></label></div>
     <div class="portal-filter-grid">
@@ -234,6 +255,10 @@ function readCmsForm(kind, form) {
     return { ...common, mediaType: values.mediaType, mediaAssetId: isVideo ? values.videoId : values.imageId, mobileImageId: values.mobileImageId || undefined,
       ...(isVideo ? { posterAssetId: values.posterAssetId, captionsAssetId: values.captionsAssetId || undefined, videoAdvance: values.videoAdvance } : {}),
       altText: values.altText, headline: values.headline, subheading: values.subheading,
+      headlineColor: values.headlineColorDefault ? undefined : values.headlineColor,
+      headlineSize: values.headlineSize ? Number(values.headlineSize) : undefined,
+      subheadingColor: values.subheadingColorDefault ? undefined : values.subheadingColor,
+      subheadingSize: values.subheadingSize ? Number(values.subheadingSize) : undefined,
       isActive: values.isActive === "on", sortOrder: Number(values.sortOrder),
       durationMs: values.duration ? Math.round(Number(values.duration) * 1000) : undefined, transitionEffect: values.transitionEffect || undefined,
       overlayColor: values.overlayColor, overlayOpacity: values.overlayOpacity ? Number(values.overlayOpacity) : undefined,
@@ -269,13 +294,14 @@ async function previewCmsDraft(kind, content, root) {
     const isVideo = content.mediaType === "Video";
     const desktop = isVideo ? content.posterAssetId : content.mediaAssetId;
     const style = `--banner-overlay-color:${content.overlayColor};--banner-overlay:${(content.overlayOpacity ?? settings.overlay) / 100};--banner-focal:${content.focalPoint.x}% ${content.focalPoint.y}%`;
+    const typography = bannerTypographyStyle(content);
     $("[data-device-preview]", root).innerHTML = ["Desktop", "Mobile"].map((device) => {
       const imageId = device === "Mobile" ? content.mobileImageId ?? desktop : desktop;
       return `<section class="cms-device-preview ${device.toLowerCase()}"><h4>${device} preview</h4>
         <div class="home-banners" data-position="${escapeHtml(content.textAlignment ?? settings.textPosition)}" style="${escapeHtml(style)}">
           <div class="banner-stage"><div class="banner-panel"><picture><img alt="${escapeHtml(content.altText)}" data-private-image="${escapeHtml(imageId)}"></picture>
-            <div class="container banner-copy"><div class="banner-copy-inner"><h3>${escapeHtml(content.headline)}</h3>
-              <p>${escapeHtml(content.subheading)}</p>${button(content.cta?.label ?? "Book Online")}
+            <div class="container banner-copy"><div class="banner-copy-inner" style="${typography}"><h3 class="banner-headline">${escapeHtml(content.headline)}</h3>
+              ${content.subheading ? `<p>${escapeHtml(content.subheading)}</p>` : ""}${button(content.cta?.label ?? "Book Online")}
             </div></div>
           </div></div>
         </div></section>`;

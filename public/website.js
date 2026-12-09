@@ -124,7 +124,7 @@ function showHomeBanners(root, slides, settings) {
     root.style.setProperty("--banner-focal", `${slide.focalPoint?.x ?? 50}% ${slide.focalPoint?.y ?? 50}%`);
     stage.innerHTML = `<div class="banner-panel"><picture>${mobile}<img src="${media(poster)}" alt="${escapeHtml(slide.altText)}" ${active === 0 ? 'fetchpriority="high"' : 'decoding="async"'}></picture>
       ${isVideo ? `<video playsinline muted preload="none" hidden aria-label="${escapeHtml(slide.altText || slide.headline)}">${slide.captionsAssetId ? `<track kind="captions" srclang="en" label="English" src="${media(slide.captionsAssetId)}">` : ""}</video>` : ""}
-      <div class="container banner-copy"><div class="banner-copy-inner"><h1>${escapeHtml(slide.headline)}</h1>
+      <div class="container banner-copy"><div class="banner-copy-inner" style="${bannerTypographyStyle(slide)}"><h1 class="banner-headline">${escapeHtml(slide.headline)}</h1>
       ${slide.subheading ? `<p>${escapeHtml(slide.subheading)}</p>` : ""}
       <a class="button" href="${escapeHtml(slide.cta?.url ?? "/book")}">${escapeHtml(slide.cta?.label ?? "Book Online")}</a></div></div>
       ${isVideo && slide.captionsAssetId ? '<div class="banner-captions" aria-live="off" hidden></div>' : ""}</div>`;
