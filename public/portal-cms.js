@@ -11,7 +11,9 @@ const checked = (value) => value ? "checked" : "";
 const selectedImage = (images, value, prompt = "Choose an image", kind = "image") =>
   `<option value="">${escapeHtml(prompt)}</option>${optionList(images.filter((row) => row.mimeType?.startsWith(kind + "/")), ({ id }) => id, ({ title }) => title, value)}`;
 const bannerEffects = [["none", "None"], ["fade", "Fade"], ["slide_left", "Slide left"], ["slide_right", "Slide right"], ["zoom", "Zoom"]];
-const websiteMediaAccept = "image/jpeg,image/png,image/webp,video/mp4,video/webm,text/vtt,.vtt";
+const websiteMediaTypes = ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "text/vtt"];
+const websiteMediaAccept = [...websiteMediaTypes, ".vtt"].join(",");
+const legacyMediaLimits = { video: 8 * 1024 * 1024, image: 8 * 1024 * 1024, captions: 256 * 1024 };
 const effects = (value) => optionList(bannerEffects, ([id]) => id, ([, label]) => label, value);
 
 const putCms = (body) => ({ method: "PUT", body: JSON.stringify(body) });
@@ -376,10 +378,12 @@ const mediaInputFields = (row = {}) => `
 async function cmsMediaView(root, state = { page: 1, status: "Active" }) {
   const search = new URLSearchParams({ page: state.page, status: state.status, q: state.q ?? "" });
   if (state.kind) search.set("kind", state.kind);
-  const { data, pagination } = await request(cmsBase + "/media?" + search);
+  const { data, pagination, uploadLimits = legacyMediaLimits } = await request(cmsBase + "/media?" + search);
+  const limitNote = `<p class="portal-help">Videos up to ${formatCmsUploadSize(uploadLimits.video)}, images up to ${formatCmsUploadSize(uploadLimits.image)}, captions up to ${formatCmsUploadSize(uploadLimits.captions)}.</p>`;
   root.innerHTML = `<h2>Media Library</h2><form class="data-card portal-form" data-media-create>
     <h3>Upload media</h3>${mediaInputFields()}
     <label>JPEG, PNG, WebP, MP4, WebM or VTT<input name="file" type="file" accept="${websiteMediaAccept}" required></label>
+    ${limitNote}
     <button class="button" type="submit">Upload</button><div class="inline-result" role="status"></div></form>
     <form class="data-card portal-form" data-media-filter><div class="portal-filter-grid">
       <label>Search media titles<input name="q" type="search" maxlength="120" value="${escapeHtml(state.q)}"></label>
@@ -395,9 +399,9 @@ async function cmsMediaView(root, state = { page: 1, status: "Active" }) {
   gridPages($("[data-media-list]", root), state, pagination, redraw);
   bindOperationForm(root, "[data-media-create]", async (values) => {
     const file = values.get("file");
-    if (!(file instanceof File) || !file.size || file.size > 8 * 1024 * 1024) throw new Error("Choose a supported file up to 8 MB.");
+    const mime = validateCmsUpload(file, uploadLimits);
     const { data: item } = await request(cmsBase + "/media", jsonRequest({ title: values.get("title"), altText: values.get("altText") }));
-    await uploadCmsAsset(item.id, file);
+    await uploadCmsAsset(item.id, file, mime);
     await redraw();
   });
   $("[data-media-filter]", root).addEventListener("submit", (event) => {
@@ -418,21 +422,39 @@ async function cmsMediaView(root, state = { page: 1, status: "Active" }) {
       <form class="portal-form" data-update-image>${mediaInputFields(row)}
         <label class="checkbox-label"><input type="checkbox" name="isArchived" ${checked(row.isArchived)}> Archive asset</label>
         <button class="button" type="submit">Save media details</button><div class="inline-result" role="status"></div></form>
-      ${row.isArchived ? "" : `<form class="portal-form" data-replace-image><label>Replacement file<input name="file" type="file" accept="${websiteMediaAccept}" required></label><button type="submit" class="button button-secondary">Replace asset</button><div class="inline-result" role="status"></div></form>`}</section>`;
+      ${row.isArchived ? "" : `<form class="portal-form" data-replace-image><label>Replacement file<input name="file" type="file" accept="${websiteMediaAccept}" required></label>${limitNote}<button type="submit" class="button button-secondary">Replace asset</button><div class="inline-result" role="status"></div></form>`}</section>`;
     loadPrivateImages(pane);
     loadPrivateVideos(pane);
     bindOperationForm(pane, "[data-update-image]", async (values) => {
       await request(cmsBase + "/media/" + row.id, { method: "PATCH", body: JSON.stringify({ title: values.get("title"), altText: values.get("altText"), isArchived: values.has("isArchived") }) });
       await redraw();
     });
-    bindOperationForm(pane, "[data-replace-image]", async (values) => { await uploadCmsAsset(row.id, values.get("file")); await redraw(); });
+    bindOperationForm(pane, "[data-replace-image]", async (values) => {
+      const file = values.get("file");
+      await uploadCmsAsset(row.id, file, validateCmsUpload(file, uploadLimits));
+      await redraw();
+    });
   }));
   loadPrivateImages(root);
 }
 
-async function uploadCmsAsset(id, file) {
-  if (!(file instanceof File) || !file.size || file.size > 8 * 1024 * 1024) throw new Error("Choose a supported file up to 8 MB.");
-  const mime = /\.vtt$/i.test(file.name) ? "text/vtt" : file.type;
+function formatCmsUploadSize(bytes) {
+  return bytes < 1024 * 1024 ? `${Math.floor(bytes / 1024)} KB` : `${Math.floor(bytes * 100 / (1024 * 1024)) / 100} MB`;
+}
+
+function validateCmsUpload(file, limits) {
+  if (!(file instanceof File) || !file.size) throw new Error("Choose a non-empty media file.");
+  const extension = file.name.split(".").pop().toLowerCase();
+  const videoMime = extension === "mp4" ? "video/mp4" : extension === "webm" ? "video/webm" : "";
+  const reportedType = file.type === "application/octet-stream" ? "" : file.type;
+  const mime = extension === "vtt" ? "text/vtt" : reportedType || videoMime;
+  if (!websiteMediaTypes.includes(mime)) throw new Error("Choose a JPEG, PNG, WebP, MP4, WebM or VTT file.");
+  const kind = mime.startsWith("video/") ? "video" : mime === "text/vtt" ? "captions" : "image";
+  if (file.size > limits[kind]) throw new Error(`Choose a ${kind === "captions" ? "caption file" : kind} up to ${formatCmsUploadSize(limits[kind])}.`);
+  return mime;
+}
+
+async function uploadCmsAsset(id, file, mime) {
   return request(cmsBase + "/media/" + id + "/asset", { method: "PUT", headers: { "Content-Type": mime }, body: file });
 }
 
@@ -510,7 +532,7 @@ async function cmsFeedbackView(root) {
         const { data: asset } = await request(cmsBase + "/media", jsonRequest({
           title: String(values.get("displayName")).slice(0, 145) + " portrait", altText: values.get("portraitAlt")
         }));
-        await uploadCmsAsset(asset.id, file);
+        await uploadCmsAsset(asset.id, file, file.type);
         portraitId = asset.id;
       }
       const body = { displayName: values.get("displayName"), customerType: values.get("customerType").trim() || null, quote: values.get("quote"),

@@ -32,6 +32,14 @@ const starterSlides = [
     subheading: "Book a residential clean for the rooms you use every day.",
     altText: "A Black woman vacuuming a bright living room", focalPoint: { x: 65, y: 12 },
     video: true
+  },
+  {
+    // Clip and poster frames by Tima Miroshnichenko: https://www.pexels.com/video/a-woman-cleaning-a-glass-6196271/
+    slug: "interior-glass-cleaning", file: "glass-care", title: "Interior glass cleaning",
+    headline: "A clear finish for your space",
+    subheading: "Add interior glass cleaning to your next service.",
+    altText: "A Black woman wiping a glass door with a microfiber cloth", focalPoint: { x: 34, y: 18 },
+    textAlignment: "Right", video: true
   }
 ] as const;
 
@@ -65,6 +73,7 @@ export async function seedWebsiteBanners(prisma: PrismaClient, actor: string) {
       altText: slide.altText, focalPoint: slide.focalPoint, sortOrder: index,
       mediaType: isVideo ? "Video" : "Image", mediaAssetId: isVideo ? clip : desktop,
       mobileImageId: mobile, posterAssetId: isVideo ? desktop : undefined,
+      textAlignment: "textAlignment" in slide ? slide.textAlignment : undefined,
       headlineColor: "#ffffff", subheadingColor: "#ffffff", overlayOpacity: 58,
       cta: { label: "Book Online", url: "/book" }
     });

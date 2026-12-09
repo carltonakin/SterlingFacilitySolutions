@@ -1,7 +1,7 @@
 import { HttpError } from "../lib/http-error.js";
 
 export const imageTypes = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp" } as const;
-export const websiteUploadTypes = [...Object.keys(imageTypes), "video/mp4", "video/webm", "text/vtt"];
+export const websiteVideoTypes = ["video/mp4", "video/webm"] as const;
 
 type Element = { type: number; start: number; end: number };
 type Box = { type: string; start: number; end: number };
@@ -115,12 +115,12 @@ function readWebm(bytes: Buffer) {
 export function inspectVideo(bytes: Buffer, mime: "video/mp4" | "video/webm") {
   try {
     const result = mime === "video/mp4" ? readMp4(bytes) : readWebm(bytes);
-    if (result.width < 32 || result.height < 32 || Math.max(result.width, result.height) > 1920 ||
-        result.width * result.height > 2_073_600 ||
+    if (result.width < 32 || result.height < 32 || Math.max(result.width, result.height) > 3840 ||
+        result.width * result.height > 3840 * 2160 ||
         (result.durationMs !== null && (!Number.isFinite(result.durationMs) || result.durationMs < 1 || result.durationMs > 60_000))) throw Error();
     return result;
   } catch {
-    throw new HttpError(422, "Choose a valid H.264 MP4 or VP8, VP9 or AV1 WebM clip at up to 1080p and 60 seconds.", "INVALID_VIDEO");
+    throw new HttpError(422, "Choose a valid H.264 MP4 or VP8, VP9 or AV1 WebM clip up to 4K UHD and 60 seconds.", "INVALID_VIDEO");
   }
 }
 

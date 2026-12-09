@@ -6,6 +6,7 @@ dotenv.config({ quiet: true });
 
 const emptyToUndefined = (value: unknown) => value === "" ? undefined : value;
 const optionalString = z.preprocess(emptyToUndefined, z.string().trim().min(1).optional());
+const maxWebsiteVideoBytes = 100 * 1024 * 1024;
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -50,7 +51,7 @@ const schema = z.object({
   GOOGLE_PLACES_API_KEY: optionalString,
   GEOFENCE_RADIUS_METERS: z.coerce.number().int().positive().default(150),
   UPLOAD_SIZE_LIMIT: z.coerce.number().int().positive().default(10_485_760),
-  WEBSITE_VIDEO_SIZE_LIMIT: z.coerce.number().int().min(1024).max(8_388_608).default(8_388_608),
+  WEBSITE_VIDEO_SIZE_LIMIT: z.coerce.number().int().min(1024).max(maxWebsiteVideoBytes).default(maxWebsiteVideoBytes),
   OUTBOX_RETRY_SETTINGS: z.string().regex(/^\d+(,\d+)*$/).default("5,30,120,600"),
   TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((value) => value === "true")
 }).superRefine((value, context) => {

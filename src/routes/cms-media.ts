@@ -4,7 +4,7 @@ import { raw, Router } from "express";
 import rateLimit from "express-rate-limit";
 import sharp from "sharp";
 import { z } from "zod";
-import { cleanCaptions, imageTypes, inspectVideo, websiteUploadTypes } from "../domain/website-media.js";
+import { cleanCaptions, imageTypes, inspectVideo, websiteVideoTypes } from "../domain/website-media.js";
 import { env } from "../config/env.js";
 import { auditData } from "../lib/audit.js";
 import { HttpError } from "../lib/http-error.js";
@@ -14,7 +14,11 @@ import { privateSupabase } from "../services/supabase-service.js";
 
 export const adminMediaRouter = Router();
 export const publicMediaRouter = Router();
-const maximumBytes = Math.min(env.UPLOAD_SIZE_LIMIT, 8 * 1024 * 1024);
+const uploadLimits = {
+  video: env.WEBSITE_VIDEO_SIZE_LIMIT,
+  image: Math.min(env.UPLOAD_SIZE_LIMIT, 8 * 1024 * 1024),
+  captions: Math.min(env.UPLOAD_SIZE_LIMIT, 256 * 1024)
+};
 const details = z.strictObject({
   title: z.string().trim().min(1).max(160),
   altText: z.string().trim().max(300)
@@ -24,7 +28,7 @@ const fields = {
   imageBytes: true, mimeType: true, durationMs: true, hasAudio: true, isArchived: true, updatedAt: true
 } as const;
 const transaction = { maxWait: 15_000, timeout: 15_000 };
-const storage = () => privateSupabase().storage.from(env.SUPABASE_STORAGE_BUCKET);
+const storage = (largeTransfer = false) => privateSupabase({ largeTransfer }).storage.from(env.SUPABASE_STORAGE_BUCKET);
 
 adminMediaRouter.get("/", async (request, response) => {
   const { q, status, page, kind } = z.object({
@@ -38,7 +42,7 @@ adminMediaRouter.get("/", async (request, response) => {
     prisma.cmsMedia.findMany({ where, select: fields, take: 30, skip: (page - 1) * 30, orderBy: [{ updatedAt: "desc" }, { id: "desc" }] }),
     prisma.cmsMedia.count({ where })
   ]);
-  response.json({ data, pagination: { page, pageSize: 30, total } });
+  response.json({ data, uploadLimits, pagination: { page, pageSize: 30, total } });
 });
 
 adminMediaRouter.get("/options", async (request, response) => {
@@ -79,7 +83,12 @@ adminMediaRouter.patch("/:id", async (request, response) => {
 });
 
 const uploadLimiter = rateLimit({ windowMs: 60_000, limit: 15, standardHeaders: "draft-8", legacyHeaders: false });
-adminMediaRouter.put(["/:id/image", "/:id/asset"], uploadLimiter, raw({ type: websiteUploadTypes, limit: maximumBytes, inflate: false }), async (request, response) => {
+const parseCmsUpload = [
+  raw({ type: [...websiteVideoTypes], limit: uploadLimits.video, inflate: false }),
+  raw({ type: Object.keys(imageTypes), limit: uploadLimits.image, inflate: false }),
+  raw({ type: "text/vtt", limit: uploadLimits.captions, inflate: false })
+];
+adminMediaRouter.put(["/:id/image", "/:id/asset"], uploadLimiter, ...parseCmsUpload, async (request, response) => {
   const id = z.uuid().parse(request.params.id);
   const mime = z.enum(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "text/vtt"]).safeParse(request.header("Content-Type")?.split(";")[0]);
   if (!mime.success || !Buffer.isBuffer(request.body)) throw new HttpError(415, "Use JPEG, PNG, WebP, MP4, WebM or WebVTT.", "UNSUPPORTED_MEDIA");
@@ -93,7 +102,7 @@ adminMediaRouter.put(["/:id/image", "/:id/asset"], uploadLimiter, raw({ type: we
   const files = [{ name: objectPath, data: prepared.data, mime: prepared.mimeType }];
   if (thumbnailPath && prepared.thumbnail) files.push({ name: thumbnailPath, data: prepared.thumbnail, mime: "image/webp" });
   const paths = files.map(({ name }) => name);
-  const bucket = storage();
+  const bucket = storage(prepared.mimeType.startsWith("video/"));
   const upload = await Promise.allSettled(files.map(({ name, data, mime: contentType }) => bucket.upload(name, data, { contentType })));
   if (upload.some((result) => result.status === "rejected" || Boolean(result.value.error))) {
     await bucket.remove(paths).catch(() => undefined);
@@ -141,7 +150,6 @@ async function prepareMedia(bytes: Buffer, mime: Mime): Promise<Prepared> {
     return { data: cleanCaptions(bytes), mimeType: mime, extension: "vtt", width: null, height: null, durationMs: null, hasAudio: false };
   }
   if (mime === "video/mp4" || mime === "video/webm") {
-    if (bytes.length > env.WEBSITE_VIDEO_SIZE_LIMIT) throw new HttpError(413, "This clip exceeds the configured website video limit.", "UPLOAD_TOO_LARGE");
     return { ...inspectVideo(bytes, mime), data: bytes, mimeType: mime, extension: mime.slice(6) };
   }
   const image = sharp(bytes, { limitInputPixels: 32_000_000, failOn: "error" });
@@ -177,11 +185,11 @@ function serveAsset(publicView: boolean) {
       response.type("image/webp").sendFile(path.resolve("assets", "sample-portraits", path.basename(key)), { cacheControl: false });
       return;
     }
-    if (/^bundled\/homepage\/(?:(?:office|residential|surface-cleaning|vacuuming)(?:-mobile)?\.webp|(?:surface-cleaning|vacuuming)\.mp4)$/.test(key)) {
+    if (/^bundled\/homepage\/(?:(?:office|residential|surface-cleaning|vacuuming|glass-care)(?:-mobile)?\.webp|(?:surface-cleaning|vacuuming|glass-care)\.mp4)$/.test(key)) {
       response.type(asset.mimeType).sendFile(path.resolve("assets", "homepage-banners", path.basename(key)), { cacheControl: false });
       return;
     }
-    const { data, error } = await storage().download(key);
+    const { data, error } = await storage(asset.mimeType.startsWith("video/")).download(key);
     if (error || !data) throw new HttpError(502, "The asset is temporarily unavailable.", "STORAGE_PROVIDER_ERROR");
     response.type(asset.mimeType);
     if (asset.mimeType.startsWith("video/")) {
