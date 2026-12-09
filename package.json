@@ -24,6 +24,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:website": "tsx prisma/seed.ts --website-only",
+    "db:provision-portal-admin": "tsx scripts/provision-portal-admin.ts",
     "db:seed:demo-admin": "tsx prisma/seed-demo-admin.ts seed",
     "db:cleanup:demo-admin": "tsx prisma/seed-demo-admin.ts cleanup",
     "db:setup": "npm run db:create && npm run db:migrate && npm run db:seed"

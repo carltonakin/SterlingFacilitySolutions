@@ -8,12 +8,13 @@ import { fetchGoogleReviews } from "../services/google-reviews.js";
 import { publicPortfolioRouter } from "./portfolio.js";
 import { serviceAreaForPostal } from "../services/service-area.js";
 import { publicCmsRouter } from "./cms.js";
+import { portalAdminAvailable } from "../services/portal-admin-auth.js";
 
 export const publicRouter = Router();
 publicRouter.use("/portfolio", publicPortfolioRouter);
 publicRouter.use("/cms", publicCmsRouter);
 
-publicRouter.get("/config", (_request, response) => {
+publicRouter.get("/config", async (_request, response) => {
   response.json({
     business: {
       name: env.BUSINESS_NAME,
@@ -25,7 +26,7 @@ publicRouter.get("/config", (_request, response) => {
       currency: env.BUSINESS_CURRENCY
     },
     integrations: {
-      authentication: integrations.supabase,
+      authentication: integrations.supabase || (env.NODE_ENV === "production" && await portalAdminAvailable()),
       reviews: integrations.googleReviews,
       maps: integrations.maps
     }

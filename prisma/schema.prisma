@@ -15,6 +15,7 @@ model User {
   status          String   @default("Active") @db.NVarChar(30)
   createdAt       DateTime @default(now()) @map("created_at") @db.DateTime2
   updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime2
+  portalAdminCredential PortalAdminCredential?
 
   @@index([email])
   @@map("users")
@@ -43,6 +44,25 @@ model RoleAssignment {
   @@unique([userId, role])
   @@index([role])
   @@map("role_assignments")
+}
+
+model PortalAdminCredential {
+  userId       String               @id @map("user_id") @db.UniqueIdentifier
+  passwordHash String               @map("password_hash") @db.NVarChar(160)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions     PortalAdminSession[]
+
+  @@map("portal_admin_credentials")
+}
+
+model PortalAdminSession {
+  tokenHash  String                @id @map("token_hash") @db.Char(64)
+  userId     String                @map("user_id") @db.UniqueIdentifier
+  expiresAt  DateTime              @map("expires_at") @db.DateTime2
+  credential PortalAdminCredential @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("portal_admin_sessions")
 }
 
 model StaffProfile {

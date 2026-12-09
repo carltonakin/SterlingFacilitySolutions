@@ -13,6 +13,6 @@
     "noUncheckedIndexedAccess": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "prisma/seed.ts", "scripts/start-local-admin.ts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts", "prisma/seed.ts", "scripts/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

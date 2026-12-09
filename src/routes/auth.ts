@@ -10,6 +10,7 @@ import { prisma } from "../lib/prisma.js";
 import { privateSupabase } from "../services/supabase-service.js";
 import { demoConfig, ownsDemoIdentity, providerForDemo, verifyTargets } from "../services/demo-admin.js";
 import { endLocalAdminSession, localAdminRequest, seededLocalAdmin, startLocalAdminSession } from "../services/local-admin-auth.js";
+import { endPortalAdminSession, isPortalAdminSubject, portalAdminCredential, startPortalAdminSession } from "../services/portal-admin-auth.js";
 
 export const authRouter = Router();
 
@@ -54,8 +55,17 @@ authRouter.post("/password", passwordLoginLimiter, async (request, response) => 
     response.json({ data: { accessToken } });
     return;
   }
+  if (env.NODE_ENV !== "development") {
+    const credential = await portalAdminCredential(email);
+    if (credential) {
+      const accessToken = await startPortalAdminSession(credential, password);
+      if (!accessToken) throw failed();
+      response.json({ data: { accessToken } });
+      return;
+    }
+  }
   if (!integrations.supabase || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-    throw new HttpError(503, "Username and password sign-in has not been configured yet.", "AUTH_UNAVAILABLE");
+    throw failed();
   }
   const publicAuth = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
@@ -63,6 +73,12 @@ authRouter.post("/password", passwordLoginLimiter, async (request, response) => 
   const { data, error } = await publicAuth.auth.signInWithPassword({ email, password }).catch(() => { throw failed(); });
   if (error || !data.session) throw failed();
   response.json({ data: { accessToken: data.session.access_token } });
+});
+
+authRouter.delete("/password", async (request, response) => {
+  const bearer = request.header("authorization");
+  if (bearer?.startsWith("Bearer ")) await endPortalAdminSession(bearer.slice(7));
+  response.status(204).end();
 });
 
 async function enabledDemoAccount() {
@@ -132,7 +148,7 @@ authRouter.get("/profile", authenticate, async (request, response) => {
 
 authRouter.post("/realtime", authenticate, async (request, response) => {
   const identity = request.auth!;
-  if (identity.subject === localAdminSubject) {
+  if (identity.subject === localAdminSubject || isPortalAdminSubject(identity.subject)) {
     response.json({ data: { topics: [] } });
     return;
   }

@@ -611,7 +611,10 @@ async function loadJobTools(jobId, target) {
 async function initialize() {
   acceptCallbackToken();
   $("#sign-out").addEventListener("click", async () => {
-    if (sessionStorage.getItem(tokenKey)?.startsWith("local-admin.")) {
+    const token = sessionStorage.getItem(tokenKey);
+    if (token?.startsWith("portal-admin.")) {
+      await request("/api/auth/password", { method: "DELETE" }).catch(() => {});
+    } else if (token?.startsWith("local-admin.")) {
       await request("/api/auth/local-password", { method: "DELETE" }).catch(() => {});
     }
     sessionStorage.removeItem(tokenKey);

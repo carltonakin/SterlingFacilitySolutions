@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { env, integrations } from "../config/env.js";
 import { HttpError } from "../lib/http-error.js";
 import { authenticateLocalAdmin, isLocalAdminToken } from "../services/local-admin-auth.js";
+import { authenticatePortalAdmin, isPortalAdminToken } from "../services/portal-admin-auth.js";
 
 export type AppRole = "Client" | "Cleaner" | "Admin";
 
@@ -88,6 +89,12 @@ export const authenticate: RequestHandler = async (request, response, next) => {
     if (isLocalAdminToken(token)) {
       const identity = await authenticateLocalAdmin(request, token);
       if (!identity) throw new HttpError(401, "The local session has ended. Sign in again.", "INVALID_TOKEN");
+      request.auth = identity;
+      return next();
+    }
+    if (isPortalAdminToken(token)) {
+      const identity = await authenticatePortalAdmin(token);
+      if (!identity) throw new HttpError(401, "Your session has ended. Sign in again.", "INVALID_TOKEN");
       request.auth = identity;
       return next();
     }
