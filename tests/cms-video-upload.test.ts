@@ -7,7 +7,7 @@ import { errorHandler } from "../src/middleware/error.js";
 
 const fixture = vi.hoisted(() => ({
   id: "10000000-0000-4000-8000-000000000001",
-  uploaded: [] as Array<{ size: number; type: string }>,
+  files: new Map<string, { declaredSize: number; storedSize: number }>(),
   row: {} as Record<string, unknown>,
   updatedAt: new Date(0)
 }));
@@ -21,8 +21,19 @@ vi.mock("../src/lib/prisma.js", () => ({
     },
     $transaction: async (run: (transaction: object) => unknown) => run({
       $queryRaw: async () => [{ result: 0 }],
+      $executeRaw: async (_sql: TemplateStringsArray, chunk: Uint8Array, objectPath: string) => {
+        const file = fixture.files.get(objectPath);
+        if (!file) return 0;
+        file.storedSize += chunk.length;
+        return 1;
+      },
       testimonial: { count: async () => 0 },
       cmsMediaReference: { count: async () => 0 },
+      cmsMediaFile: {
+        create: async ({ data }: { data: { objectPath: string; byteLength: number; bytes: Uint8Array } }) => {
+          fixture.files.set(data.objectPath, { declaredSize: data.byteLength, storedSize: data.bytes.length });
+        }
+      },
       cmsMedia: {
         updateMany: async ({ data }: { data: Record<string, unknown> }) => {
           fixture.row = data;
@@ -36,12 +47,7 @@ vi.mock("../src/lib/prisma.js", () => ({
 }));
 
 vi.mock("../src/services/supabase-service.js", () => ({
-  privateSupabase: () => ({ storage: { from: () => ({
-    upload: async (_path: string, data: Buffer, { contentType }: { contentType: string }) => {
-      fixture.uploaded.push({ size: data.length, type: contentType });
-      return { error: null };
-    }
-  }) } })
+  privateSupabase: () => { throw new Error("New Media Library uploads should use SQL Server."); }
 }));
 
 it("stores a video at 100 MiB and rejects uploads above each media type's limit", async () => {
@@ -73,5 +79,6 @@ it("stores a video at 100 MiB and rejects uploads above each media type's limit"
   expect(tooLarge.body.error.code).toBe("UPLOAD_TOO_LARGE");
   expect((await media.put(url).type("image/png").send(bytes.subarray(0, 8_388_609))).status).toBe(413);
   expect((await media.put(url).type("text/vtt").send(bytes.subarray(0, 262_145))).status).toBe(413);
-  expect(fixture.uploaded).toEqual([{ size: videoLimit, type: "video/mp4" }]);
+  expect(fixture.row.objectPath).toMatch(/^sql\/cms\//);
+  expect([...fixture.files.values()]).toEqual([{ declaredSize: videoLimit, storedSize: videoLimit }]);
 }, 30_000);

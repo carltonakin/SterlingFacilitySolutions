@@ -8,17 +8,8 @@ import { prisma } from "../src/lib/prisma.js";
 import { addDays, businessDay, businessInstant } from "../src/services/online-schedule.js";
 import { processNotification, sendNotification } from "../src/services/outbox-service.js";
 
-const files = vi.hoisted(() => new Map<string, Uint8Array>());
-vi.mock("../src/services/supabase-service.js", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../src/services/supabase-service.js")>(),
-  privateSupabase: () => ({ storage: { from: () => ({
-    upload: async (path: string, data: Uint8Array) => { files.set(path, new Uint8Array(data)); return { error: null }; },
-    download: async (path: string) => {
-      const bytes = files.get(path);
-      return bytes ? { data: new Blob([new Uint8Array(bytes)]), error: null } : { data: null, error: "missing" };
-    },
-    remove: async (paths: string[]) => { paths.forEach((path) => files.delete(path)); }
-  }) } })
+vi.mock("../src/services/supabase-service.js", () => ({
+  privateSupabase: () => { throw new Error("SQL-backed editorial media should work without Supabase."); }
 }));
 
 const adminTestPhone = "+12025550189";
@@ -148,7 +139,6 @@ describe("website and editorial publishing", () => {
       await prisma.cmsRevision.deleteMany({ where: { entryId: { in: entries } } });
       await prisma.cmsEntry.deleteMany({ where: { id: { in: entries } } });
       await prisma.cmsMedia.deleteMany({ where: { id: { in: ids } } });
-      files.clear();
     }
   });
 
@@ -235,7 +225,6 @@ describe("website and editorial publishing", () => {
       await prisma.cmsRoute.deleteMany({ where });
       await prisma.cmsEntry.deleteMany({ where: { id: { in: entries } } });
       if (mediaId) await prisma.cmsMedia.deleteMany({ where: { id: mediaId } });
-      files.clear();
     }
   });
 });

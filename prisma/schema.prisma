@@ -888,9 +888,21 @@ model CmsMedia {
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.DateTime2
   references    CmsMediaReference[]
   testimonials  Testimonial[]
+  files         CmsMediaFile[]
 
   @@index([isArchived, title])
   @@map("cms_media")
+}
+
+model CmsMediaFile {
+  objectPath String   @id @map("object_path") @db.NVarChar(200)
+  mediaId    String   @map("media_id") @db.UniqueIdentifier
+  byteLength Int      @map("byte_length")
+  bytes      Bytes    @db.VarBinary(Max)
+  media      CmsMedia @relation(fields: [mediaId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([mediaId])
+  @@map("cms_media_files")
 }
 
 model CmsMediaReference {

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { raw, Router } from "express";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { raw, Router, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import sharp from "sharp";
 import { z } from "zod";
@@ -10,6 +12,7 @@ import { auditData } from "../lib/audit.js";
 import { HttpError } from "../lib/http-error.js";
 import { prisma } from "../lib/prisma.js";
 import { lockCms } from "../services/cms-service.js";
+import { readCmsMediaFile, sqlCmsMediaPrefix, writeCmsMediaFile } from "../services/cms-storage.js";
 import { privateSupabase } from "../services/supabase-service.js";
 
 export const adminMediaRouter = Router();
@@ -28,7 +31,6 @@ const fields = {
   imageBytes: true, mimeType: true, durationMs: true, hasAudio: true, isArchived: true, updatedAt: true
 } as const;
 const transaction = { maxWait: 15_000, timeout: 15_000 };
-const storage = (largeTransfer = false) => privateSupabase({ largeTransfer }).storage.from(env.SUPABASE_STORAGE_BUCKET);
 
 adminMediaRouter.get("/", async (request, response) => {
   const { q, status, page, kind } = z.object({
@@ -92,24 +94,20 @@ adminMediaRouter.put(["/:id/image", "/:id/asset"], uploadLimiter, ...parseCmsUpl
   const id = z.uuid().parse(request.params.id);
   const mime = z.enum(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "text/vtt"]).safeParse(request.header("Content-Type")?.split(";")[0]);
   if (!mime.success || !Buffer.isBuffer(request.body)) throw new HttpError(415, "Use JPEG, PNG, WebP, MP4, WebM or WebVTT.", "UNSUPPORTED_MEDIA");
-  const initial = await prisma.cmsMedia.findFirst({ where: { id, isArchived: false }, select: { updatedAt: true, mimeType: true, hasAudio: true, objectPath: true } });
+  const initial = await prisma.cmsMedia.findFirst({
+    where: { id, isArchived: false },
+    select: { updatedAt: true, mimeType: true, hasAudio: true, objectPath: true, thumbnailPath: true }
+  });
   if (!initial) throw new HttpError(404, "Active media item not found.", "NOT_FOUND");
   if (initial.objectPath?.startsWith("bundled/")) throw new HttpError(409, "Upload a separate asset to replace bundled website media.", "BUNDLED_MEDIA");
   const prepared = await prepareMedia(request.body, mime.data);
-  const version = "cms/" + id + "/" + randomUUID();
+  const version = sqlCmsMediaPrefix + id + "/" + randomUUID();
   const objectPath = version + "." + prepared.extension;
   const thumbnailPath = prepared.thumbnail ? version + "-small.webp" : null;
-  const files = [{ name: objectPath, data: prepared.data, mime: prepared.mimeType }];
-  if (thumbnailPath && prepared.thumbnail) files.push({ name: thumbnailPath, data: prepared.thumbnail, mime: "image/webp" });
-  const paths = files.map(({ name }) => name);
-  const bucket = storage(prepared.mimeType.startsWith("video/"));
-  const upload = await Promise.allSettled(files.map(({ name, data, mime: contentType }) => bucket.upload(name, data, { contentType })));
-  if (upload.some((result) => result.status === "rejected" || Boolean(result.value.error))) {
-    await bucket.remove(paths).catch(() => undefined);
-    throw new HttpError(502, "The media provider could not store the asset.", "STORAGE_PROVIDER_ERROR");
-  }
   const actorUserId = request.auth!.userId;
   const data = await prisma.$transaction(async (tx) => {
+    await writeCmsMediaFile(tx, id, objectPath, prepared.data);
+    if (thumbnailPath && prepared.thumbnail) await writeCmsMediaFile(tx, id, thumbnailPath, prepared.thumbnail);
     await lockCms(tx);
     if (await tx.testimonial.count({ where: { portraitId: id, isPublished: true, isSample: false } })) {
       throw new HttpError(409, "Choose a new image in the testimonial editor and confirm permission to publish it.", "PORTRAIT_IN_USE");
@@ -119,18 +117,16 @@ adminMediaRouter.put(["/:id/image", "/:id/asset"], uploadLimiter, ...parseCmsUpl
       throw new HttpError(409, "Use a new media item to change the format family or add an audio track to referenced media.", "MEDIA_REFERENCED");
     }
     const changed = await tx.cmsMedia.updateMany({
-      where: { id, isArchived: false, updatedAt: initial.updatedAt },
+      where: { id, isArchived: false, updatedAt: initial.updatedAt, objectPath: initial.objectPath },
       data: { objectPath, thumbnailPath, mimeType: prepared.mimeType, width: prepared.width, height: prepared.height,
         imageBytes: prepared.data.length, durationMs: prepared.durationMs, hasAudio: prepared.hasAudio, editedBy: actorUserId }
     });
     if (!changed.count) throw new HttpError(409, "The media item changed during upload. Reopen it and retry.", "STALE_MEDIA");
+    const obsolete = [initial.objectPath, initial.thumbnailPath].filter((key): key is string => key?.startsWith(sqlCmsMediaPrefix) ?? false);
+    if (obsolete.length) await tx.cmsMediaFile.deleteMany({ where: { mediaId: id, objectPath: { in: obsolete } } });
     await tx.auditLog.create({ data: auditData({ actorUserId, action: "CmsAssetStored", entityType: "CmsMedia", entityId: id, ip: request.ip }) });
     return tx.cmsMedia.findUniqueOrThrow({ where: { id }, select: fields });
-  }, transaction).catch(async (error: unknown) => {
-    const retained = await prisma.cmsMedia.findUnique({ where: { id }, select: { objectPath: true } }).catch(() => undefined);
-    if (retained !== undefined && retained?.objectPath !== objectPath) await bucket.remove(paths).catch(() => undefined);
-    throw error;
-  });
+  }, { ...transaction, timeout: 120_000 });
   response.json({ data });
 });
 
@@ -170,7 +166,7 @@ publicMediaRouter.get("/:id", publicImages, serveAsset(true));
 adminMediaRouter.get(["/:id/image", "/:id/asset"], serveAsset(false));
 
 function serveAsset(publicView: boolean) {
-  return async (request: import("express").Request, response: import("express").Response) => {
+  return async (request: Request, response: Response) => {
     const id = z.uuid().parse(request.params.id);
     const asset = await prisma.cmsMedia.findFirst({
       where: { id, isArchived: false, ...(publicView ? { OR: [
@@ -189,7 +185,13 @@ function serveAsset(publicView: boolean) {
       response.type(asset.mimeType).sendFile(path.resolve("assets", "homepage-banners", path.basename(key)), { cacheControl: false });
       return;
     }
-    const { data, error } = await storage(asset.mimeType.startsWith("video/")).download(key);
+    if (key.startsWith(sqlCmsMediaPrefix)) {
+      await serveSqlMedia(request, response, id, key, asset.mimeType);
+      return;
+    }
+    // Existing Supabase items keep their URLs until the operator copies them into SQL Server.
+    const { data, error } = await privateSupabase({ largeTransfer: asset.mimeType.startsWith("video/") })
+      .storage.from(env.SUPABASE_STORAGE_BUCKET).download(key);
     if (error || !data) throw new HttpError(502, "The asset is temporarily unavailable.", "STORAGE_PROVIDER_ERROR");
     response.type(asset.mimeType);
     if (asset.mimeType.startsWith("video/")) {
@@ -204,4 +206,33 @@ function serveAsset(publicView: boolean) {
     }
     response.send(Buffer.from(await data.arrayBuffer()));
   };
+}
+
+async function serveSqlMedia(request: Request, response: Response, mediaId: string, objectPath: string, mimeType: string) {
+  const file = await prisma.cmsMediaFile.findUnique({ where: { objectPath, mediaId }, select: { byteLength: true } });
+  if (!file) throw new HttpError(502, "The media file is temporarily unavailable.", "MEDIA_FILE_UNAVAILABLE");
+  const size = file.byteLength;
+  let start = 0;
+  let end = size - 1;
+  response.type(mimeType);
+  if (mimeType.startsWith("video/")) {
+    response.setHeader("Accept-Ranges", "bytes");
+    const range = request.range(size, { combine: true });
+    if (range === -1) {
+      response.status(416).set("Content-Range", "bytes */" + size).end();
+      return;
+    }
+    if (Array.isArray(range) && range.type === "bytes" && range.length === 1) {
+      ({ start, end } = range[0]!);
+      response.status(206).set("Content-Range", `bytes ${start}-${end}/${size}`);
+    }
+  }
+  response.setHeader("Content-Length", String(end - start + 1));
+  if (request.method === "HEAD") { response.end(); return; }
+  try {
+    await pipeline(Readable.from(readCmsMediaFile(objectPath, start, end), { objectMode: false }), response);
+  } catch (error) {
+    if (!response.destroyed) throw error;
+    if (!request.aborted) request.log?.warn("Media stream closed before it finished.");
+  }
 }

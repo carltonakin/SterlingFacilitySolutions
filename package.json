@@ -22,6 +22,7 @@
     "test:watch": "vitest",
     "db:create": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-local-database.ps1",
     "db:migrate": "prisma migrate deploy",
+    "db:media:move-to-sql": "tsx scripts/move-cms-media-to-sql.ts",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:website": "tsx prisma/seed.ts --website-only",
     "db:provision-portal-admin": "tsx scripts/provision-portal-admin.ts",
